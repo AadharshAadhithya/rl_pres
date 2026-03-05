@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>PSRO — Policy-Space Response Oracles</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #ffffff; color: #333333; font-family: 'Segoe UI', sans-serif; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+h2 { text-align: center; padding: 8px; font-size: 1.05em; color: #333333; background: #f5f5f5; flex-shrink: 0; border-bottom: 2px solid #ddd; }
+
+.main { display: flex; flex: 1; gap: 10px; padding: 10px; overflow: hidden; }
+.col { display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+.col-a { flex: 1.1; }
+.col-b { flex: 1; }
+.col-c { flex: 1; }
+
+.card { background: #ffffff; border-radius: 8px; padding: 10px; border: 1px solid #ddd; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+.card h3 { color: #333333; margin-bottom: 8px; font-size: 0.82em; text-transform: uppercase; letter-spacing: 1px; }
+
+/* Grid canvas */
+#grid-canvas { display: block; background: #f8f8f8; border-radius: 6px; border: 1px solid #ddd; }
+
+/* Policy pool dots */
+#pool-canvas { display: block; }
+
+/* Empirical game table */
+.eg-wrap { overflow: auto; max-height: 180px; }
+table.eg { border-collapse: separate; border-spacing: 2px; font-size: 0.75em; }
+table.eg th { background: #f0f0f0; padding: 4px 8px; text-align: center; border-radius: 2px; color: #333; border: 1px solid #ddd; }
+table.eg th.p1h { color: #ff6b6b; font-size: 0.9em; }
+table.eg th.p2h { color: #0984e3; font-size: 0.9em; }
+table.eg td { background: #f8f8f8; padding: 5px 8px; text-align: center; border-radius: 2px; min-width: 42px; transition: background 0.4s; color: #333; }
+table.eg td.new-entry { animation: egFlash 0.8s ease; }
+.pos { color: #2d8f2d; } .neg { color: #d32f2f; }
+
+/* Meta-strategy bars */
+.ms-bar { display: flex; align-items: center; gap: 5px; margin: 2px 0; font-size: 0.75em; }
+.ms-fill { height: 12px; border-radius: 2px; transition: width 0.5s; }
+.ms-label { width: 50px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #666; }
+.ms-val { width: 32px; text-align: right; color: #0984e3; }
+
+/* Controls */
+button { padding: 7px 13px; background: #f0f0f0; color: #333; border: 1px solid #ddd; border-radius: 4px; cursor: pointer; font-size: 0.8em; transition: all 0.2s; }
+button:hover { background: #e94560; color: white; border-color: #e94560; }
+button:disabled { opacity: 0.4; cursor: not-allowed; }
+.ctrl { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+
+select { background: #f0f0f0; color: #333; border: 1px solid #ddd; padding: 5px 8px; border-radius: 4px; font-size: 0.8em; cursor: pointer; }
+
+/* Exploit chart */
+#exploit-svg2 { width: 100%; height: 80px; display: block; }
+
+/* Log */
+#psro-log { font-size: 0.75em; line-height: 1.7; max-height: 130px; overflow-y: auto; color: #333; }
+#psro-log .entry { padding: 3px 0; border-bottom: 1px solid #ddd; }
+.epoch-label { color: #f57c00; font-weight: bold; }
+.oracle-label { color: #c2185b; }
+.ms-label2 { color: #2d8f2d; }
+
+/* Training progress */
+#train-progress { height: 6px; background: #e0e0e0; border-radius: 3px; overflow: hidden; margin: 4px 0; }
+#train-bar { height: 100%; background: linear-gradient(90deg, #e94560, #c2185b); width: 0%; transition: width 0.1s; border-radius: 3px; }
+
+.stat-row { display: flex; gap: 8px; flex-wrap: wrap; font-size: 0.78em; }
+.stat-box { background: #f5f5f5; padding: 4px 8px; border-radius: 3px; border: 1px solid #ddd; color: #333; }
+.stat-val { color: #2d8f2d; font-weight: bold; }
+
+@keyframes egFlash {
+  0% { background: #e9456044; }
+  50% { background: #e9456077; }
+  100% { background: #f8f8f8; }
+}
+</style>
+</head>
+<body>
+<h2>Policy-Space Response Oracles (PSRO)</h2>
+
+<div class="main">
+  <!-- Col A: Grid game + training -->
+  <div class="col col-a">
+    <div class="card">
+      <h3>Pursuit-Evasion Grid (Current Meta-Strategy Playing)</h3>
+      <canvas id="grid-canvas" width="220" height="220"></canvas>
+      <div id="train-progress" style="margin-top:6px"><div id="train-bar"></div></div>
+      <div style="font-size:0.75em;color:#888;margin-top:3px" id="train-status">Ready</div>
+    </div>
+    <div class="card">
+      <h3>Policy Pool (2D t-SNE–style Projection)</h3>
+      <canvas id="pool-canvas" width="220" height="160"></canvas>
+      <div style="font-size:0.72em;color:#888;margin-top:4px">Each dot = a trained policy. Distant dots = different behaviors.</div>
+    </div>
+  </div>
+
+  <!-- Col B: Empirical game + meta-strategy -->
+  <div class="col col-b">
+    <div class="card" style="flex:0 0 auto;">
+      <h3>Controls</h3>
+      <div class="ctrl">
+        <button id="btn-epoch" onclick="runEpoch()">Run Epoch ▶</button>
+        <button onclick="resetPSRO()">Reset</button>
+        <button onclick="autoRunPSRO()">Auto ⟳</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;font-size:0.8em">
+        <span>Meta-solver:</span>
+        <select id="solver-select" onchange="changeSolver()">
+          <option value="ne">Nash Equilibrium</option>
+          <option value="uniform">Uniform (Fictitious Play)</option>
+          <option value="prd">PRD (γ=0.4)</option>
+        </select>
+      </div>
+      <div class="stat-row" style="margin-top:6px">
+        <div class="stat-box">Epoch: <span class="stat-val" id="epoch-num">0</span></div>
+        <div class="stat-box">Policies: <span class="stat-val" id="pool-size">1v1</span></div>
+        <div class="stat-box">Exploit.: <span class="stat-val" id="exploit-num2">—</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Empirical Game Matrix U^Π</h3>
+      <div class="eg-wrap" id="eg-container"></div>
+      <div style="font-size:0.72em;color:#888;margin-top:4px" id="eg-hint">Payoffs estimated by simulation (oracle vs oracle).</div>
+    </div>
+
+    <div class="card">
+      <h3>Meta-Strategy σ (Pursuer / Evader)</h3>
+      <div style="display:flex;gap:12px">
+        <div style="flex:1">
+          <div style="font-size:0.72em;color:#ff6b6b;margin-bottom:3px">Pursuer</div>
+          <div id="ms-p1"></div>
+        </div>
+        <div style="flex:1">
+          <div style="font-size:0.72em;color:#74b9ff;margin-bottom:3px">Evader</div>
+          <div id="ms-p2"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Col C: Exploitability + log -->
+  <div class="col col-c">
+    <div class="card">
+      <h3>Exploitability vs Epoch</h3>
+      <svg id="exploit-svg2"></svg>
+    </div>
+
+    <div class="card">
+      <h3>PSRO vs Baselines</h3>
+      <div style="font-size:0.75em;color:#aaa;line-height:1.8;">
+        <div><span style="color:#e94560">●</span> <strong>InRL</strong> — σ = always latest policy → overfits</div>
+        <div><span style="color:#fdcb6e">●</span> <strong>Fictitious Play</strong> — σ = uniform → slow</div>
+        <div><span style="color:#55efc4">●</span> <strong>Double Oracle</strong> — exact BR, NE solver → needs enumeration</div>
+        <div><span style="color:#a0c4ff">●</span> <strong>PSRO + PRD</strong> — approx BR (RL) + PRD → general</div>
+        <div style="margin-top:8px;padding:6px;background:#0f3460;border-radius:4px;color:#e0e0e0">
+          PSRO with n=2, σ* = NE of empirical game is equivalent to <strong>Double Oracle</strong> — but in policy space, with RL as the oracle.
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="flex:1;overflow:hidden;">
+      <h3>Epoch Log</h3>
+      <div id="psro-log"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// GRID GAME SIMULATION
+// 5x5 grid, pursuer at (0,0), evader at (4,4)
+// State: (pursuer_row, pursuer_col, evader_row, evader_col)
+// ============================================================
+const GRID = 5;
+const ACTIONS5 = [[-1,0],[1,0],[0,-1],[0,1],[0,0]]; // Up,Down,Left,Right,Stay
+const ANAMES = ['U','D','L','R','S'];
+
+function clip(v) { return Math.max(0, Math.min(GRID-1, v)); }
+
+function step(pr, pc, er, ec, a1, a2) {
+  const npr = clip(pr + ACTIONS5[a1][0]);
+  const npc = clip(pc + ACTIONS5[a1][1]);
+  const ner = clip(er + ACTIONS5[a2][0]);
+  const nec = clip(ec + ACTIONS5[a2][1]);
+  const caught = (npr === ner && npc === nec);
+  const r1 = caught ? 1 : 0;
+  return { npr, npc, ner, nec, caught, r1 };
+}
+
+function stateIdx(pr, pc, er, ec) { return pr*GRID*GRID*GRID + pc*GRID*GRID + er*GRID + ec; }
+const NUM_STATES = GRID*GRID*GRID*GRID; // 625
+
+// ============================================================
+// Q-LEARNING ORACLE
+// Train a policy for player (role=1 or 2) against a fixed opponent mix
+// ============================================================
+function trainOracle(role, opponentMix, opponentPolicies, episodes) {
+  // Q table: [state][action]
+  const Q = new Float32Array(NUM_STATES * 5).fill(0);
+  const alpha = 0.15, gamma = 0.9;
+  let epsilon = 0.9;
+  const T = 10; // steps per episode
+
+  for (let ep = 0; ep < episodes; ep++) {
+    epsilon = Math.max(0.05, epsilon * 0.998);
+    // Sample opponent policy from mix
+    const oppPol = sampleMix(opponentMix, opponentPolicies);
+    // Start state
+    let pr = Math.floor(Math.random() * GRID);
+    let pc = Math.floor(Math.random() * GRID);
+    let er = Math.floor(Math.random() * GRID);
+    let ec = Math.floor(Math.random() * GRID);
+    // Avoid starting on same cell
+    while (pr === er && pc === ec) { er = Math.floor(Math.random() * GRID); ec = Math.floor(Math.random() * GRID); }
+
+    for (let t = 0; t < T; t++) {
+      const s = stateIdx(pr, pc, er, ec);
+      // Choose action for our role
+      let myA;
+      if (Math.random() < epsilon) {
+        myA = Math.floor(Math.random() * 5);
+      } else {
+        let best = -Infinity;
+        for (let a = 0; a < 5; a++) {
+          const q = Q[s * 5 + a];
+          if (q > best) { best = q; myA = a; }
+        }
+      }
+      // Opponent action
+      const oppA = samplePolicy(oppPol, role === 1 ? stateIdx(pr,pc,er,ec) : stateIdx(er,ec,pr,pc));
+
+      let a1, a2;
+      if (role === 1) { a1 = myA; a2 = oppA; }
+      else { a2 = myA; a1 = oppA; }
+
+      const { npr, npc, ner, nec, caught, r1 } = step(pr, pc, er, ec, a1, a2);
+      const reward = role === 1 ? r1 : (caught ? -1 : (t === T-1 ? 1 : 0));
+
+      const ns = stateIdx(npr, npc, ner, nec);
+      let maxQ = -Infinity;
+      for (let a = 0; a < 5; a++) maxQ = Math.max(maxQ, Q[ns * 5 + a]);
+      Q[s * 5 + myA] += alpha * (reward + gamma * (caught ? 0 : maxQ) - Q[s * 5 + myA]);
+
+      pr = npr; pc = npc; er = ner; ec = nec;
+      if (caught) break;
+    }
+  }
+
+  // Convert Q to softmax policy
+  const policy = [];
+  for (let s = 0; s < NUM_STATES; s++) {
+    const qs = Array.from(Q.subarray(s*5, s*5+5));
+    const maxQ = Math.max(...qs);
+    const exps = qs.map(q => Math.exp((q - maxQ) * 3));
+    const sum = exps.reduce((a,b) => a+b, 0);
+    policy.push(exps.map(v => v / sum));
+  }
+  return policy;
+}
+
+function sampleMix(mix, policies) {
+  let r = Math.random();
+  for (let i = 0; i < mix.length; i++) {
+    r -= mix[i];
+    if (r <= 0) return policies[i];
+  }
+  return policies[policies.length - 1];
+}
+
+function samplePolicy(policy, stateIdx) {
+  const probs = policy[stateIdx];
+  let r = Math.random();
+  for (let a = 0; a < 5; a++) {
+    r -= probs[a];
+    if (r <= 0) return a;
+  }
+  return 4;
+}
+
+function uniformPolicy() {
+  const policy = [];
+  for (let s = 0; s < NUM_STATES; s++) policy.push([0.2, 0.2, 0.2, 0.2, 0.2]);
+  return policy;
+}
+
+// ============================================================
+// EVALUATE UTILITY (simulation)
+// ============================================================
+function evaluateUtility(pol1, pol2, episodes) {
+  let totalR = 0;
+  const T = 12;
+  for (let ep = 0; ep < episodes; ep++) {
+    let pr = Math.floor(Math.random()*GRID), pc = Math.floor(Math.random()*GRID);
+    let er = Math.floor(Math.random()*GRID), ec = Math.floor(Math.random()*GRID);
+    while (pr===er && pc===ec) { er=Math.floor(Math.random()*GRID); ec=Math.floor(Math.random()*GRID); }
+    for (let t = 0; t < T; t++) {
+      const a1 = samplePolicy(pol1, stateIdx(pr,pc,er,ec));
+      const a2 = samplePolicy(pol2, stateIdx(er,ec,pr,pc));
+      const { npr, npc, ner, nec, caught } = step(pr,pc,er,ec,a1,a2);
+      if (caught) { totalR += 1; break; }
+      pr=npr; pc=npc; er=ner; ec=nec;
+      if (t===T-1) totalR += 0;
+    }
+  }
+  return totalR / episodes;
+}
+
+// ============================================================
+// META-STRATEGY SOLVERS
+// ============================================================
+function solveNESmall(A, r, c) {
+  for (let sr = 1; sr <= r; sr++) {
+    for (let sc = 1; sc <= c; sc++) {
+      for (const S1 of combinations(range(r), sr)) {
+        for (const S2 of combinations(range(c), sc)) {
+          const res = trySupportNE(A, S1, S2, r, c);
+          if (res) return res;
+        }
+      }
+    }
+  }
+  return repNE(A, r, c);
+}
+
+function trySupportNE(A, S1, S2, r, c) {
+  if (S2.length === 1 && S1.length === 1) {
+    const x = new Array(r).fill(0); x[S1[0]] = 1;
+    const y = new Array(c).fill(0); y[S2[0]] = 1;
+    let br1ok = true, br2ok = true;
+    const v1 = A[S1[0]][S2[0]];
+    for (let i = 0; i < r; i++) if (!S1.includes(i) && A[i][S2[0]] > v1 + 1e-8) { br1ok = false; break; }
+    const v2 = -v1;
+    for (let j = 0; j < c; j++) if (!S2.includes(j) && (-A[S1[0]][j]) > v2 + 1e-8) { br2ok = false; break; }
+    if (br1ok && br2ok) return { x, y };
+    return null;
+  }
+  const mat = [];
+  for (let k = 1; k < S1.length; k++) mat.push([...S2.map(j => A[S1[0]][j] - A[S1[k]][j]), 0]);
+  mat.push([...S2.map(() => 1), 1]);
+  const ySol = S2.length === 1 ? [1.0] : gaussSolveNE(mat, S2.length);
+  if (!ySol || ySol.some(v => v < -1e-9)) return null;
+
+  const mat2 = [];
+  for (let k = 1; k < S2.length; k++) mat2.push([...S1.map(i => A[i][S2[0]] - A[i][S2[k]]), 0]);
+  mat2.push([...S1.map(() => 1), 1]);
+  const xSol = S1.length === 1 ? [1.0] : gaussSolveNE(mat2, S1.length);
+  if (!xSol || xSol.some(v => v < -1e-9)) return null;
+
+  const x = new Array(r).fill(0); S1.forEach((i, k) => { x[i] = xSol[k]; });
+  const y = new Array(c).fill(0); S2.forEach((j, k) => { y[j] = ySol[k]; });
+
+  const v1 = S2.reduce((s,j) => s + A[S1[0]][j]*y[j], 0);
+  for (let i = 0; i < r; i++) if (!S1.includes(i) && S2.reduce((s,j)=>s+A[i][j]*y[j],0) > v1+1e-8) return null;
+  const v2 = -v1;
+  for (let j = 0; j < c; j++) if (!S2.includes(j) && S1.reduce((s,i)=>s+(-A[i][j])*x[i],0) > v2+1e-8) return null;
+  return { x, y };
+}
+
+function gaussSolveNE(aug, n) {
+  const m = aug.map(r => [...r]);
+  for (let col = 0; col < n; col++) {
+    let pivot = -1;
+    for (let row = col; row < m.length; row++) if (Math.abs(m[row][col]) > 1e-12) { pivot = row; break; }
+    if (pivot === -1) return null;
+    [m[col], m[pivot]] = [m[pivot], m[col]];
+    const sc = m[col][col]; m[col] = m[col].map(v => v/sc);
+    for (let row = 0; row < m.length; row++) {
+      if (row !== col && Math.abs(m[row][col]) > 1e-12) {
+        const f = m[row][col]; m[row] = m[row].map((v,k) => v - f*m[col][k]);
+      }
+    }
+  }
+  return m.slice(0,n).map(row => row[n]);
+}
+
+function repNE(A, r, c) {
+  let x = Array(r).fill(1/r), y = Array(c).fill(1/c);
+  for (let it = 0; it < 5000; it++) {
+    const Ay = x.map((_,i) => y.reduce((s,yj,j) => s+A[i][j]*yj, 0));
+    const xAy = x.reduce((s,xi,i)=>s+xi*Ay[i],0);
+    x = x.map((xi,i) => Math.max(1e-7, xi*(1+0.008*(Ay[i]-xAy))));
+    const sx=x.reduce((a,b)=>a+b,0); x=x.map(v=>v/sx);
+    const ATx = y.map((_,j) => x.reduce((s,xi,i)=>s-xi*A[i][j],0));
+    const yATx = y.reduce((s,yj,j)=>s+yj*ATx[j],0);
+    y = y.map((yj,j) => Math.max(1e-7, yj*(1+0.008*(ATx[j]-yATx))));
+    const sy=y.reduce((a,b)=>a+b,0); y=y.map(v=>v/sy);
+  }
+  return { x, y };
+}
+
+function solveUniform(r, c) {
+  return { x: Array(r).fill(1/r), y: Array(c).fill(1/c) };
+}
+
+function solvePRD(A, r, c, gamma) {
+  const ne = solveNESmall(A, r, c);
+  // Project onto gamma-exploratory simplex
+  const project = (v, K) => {
+    const min = gamma / (K + 1);
+    return v.map(x => Math.max(min, x));
+  };
+  const xp = project(ne.x, r);
+  const yp = project(ne.y, c);
+  const sx = xp.reduce((a,b)=>a+b,0); const sy = yp.reduce((a,b)=>a+b,0);
+  return { x: xp.map(v=>v/sx), y: yp.map(v=>v/sy) };
+}
+
+function range(n) { return [...Array(n).keys()]; }
+function combinations(arr, k) {
+  if (k===0) return [[]]; if (arr.length===0) return [];
+  const [f,...r] = arr;
+  return [...combinations(r,k-1).map(c=>[f,...c]),...combinations(r,k)];
+}
+
+// ============================================================
+// PSRO STATE
+// ============================================================
+let policies1 = [uniformPolicy()]; // pool for pursuer
+let policies2 = [uniformPolicy()]; // pool for evader
+let metaStrat1 = [1.0];
+let metaStrat2 = [1.0];
+let empGame = [[0.3]]; // empirical payoff matrix
+let epochNum = 0;
+let exploitHist2 = [];
+let autoTimer2 = null;
+
+// Policy "positions" in 2D for visualization (simulated embedding)
+let policyPos1 = [[110, 80]];
+let policyPos2 = [[110, 80]];
+
+function getMetaSolver() { return document.getElementById('solver-select').value; }
+
+function changeSolver() {
+  // Recompute meta-strategy with new solver
+  updateMetaStrategy();
+  renderMSBars();
+}
+
+function computeExploitPSRO() {
+  // Approximate: compare best oracle response to current meta-strategy
+  const K1 = policies1.length, K2 = policies2.length;
+  // Compute EU of current meta-strategy
+  let eu = 0;
+  for (let i = 0; i < K1; i++)
+    for (let j = 0; j < K2; j++)
+      eu += metaStrat1[i] * metaStrat2[j] * empGame[i][j];
+  // Best single oracle response for P1 against meta-strategy-2
+  let maxEU1 = -Infinity;
+  for (let i = 0; i < K1; i++) {
+    let v = 0; for (let j = 0; j < K2; j++) v += metaStrat2[j] * empGame[i][j];
+    maxEU1 = Math.max(maxEU1, v);
+  }
+  // Best for P2
+  let maxEU2 = -Infinity;
+  for (let j = 0; j < K2; j++) {
+    let v = 0; for (let i = 0; i < K1; i++) v += metaStrat1[i] * (-empGame[i][j]);
+    maxEU2 = Math.max(maxEU2, v);
+  }
+  return Math.max(0, maxEU1 - eu) + Math.max(0, maxEU2 - (-eu));
+}
+
+function updateMetaStrategy() {
+  const solver = getMetaSolver();
+  const K1 = policies1.length, K2 = policies2.length;
+  let result;
+  if (solver === 'uniform') {
+    result = solveUniform(K1, K2);
+  } else if (solver === 'prd') {
+    result = solvePRD(empGame, K1, K2, 0.4);
+  } else {
+    result = solveNESmall(empGame, K1, K2);
+  }
+  metaStrat1 = result.x;
+  metaStrat2 = result.y;
+}
+
+// ============================================================
+// MAIN EPOCH
+// ============================================================
+async function runEpoch() {
+  document.getElementById('btn-epoch').disabled = true;
+  epochNum++;
+  document.getElementById('epoch-num').textContent = epochNum;
+
+  // Phase 1: Train P1 oracle against current P2 meta-strategy
+  setTrainStatus('Training Pursuer oracle (Q-learning)...', 30);
+  await sleep(50);
+  const newPol1 = trainOracle(1, metaStrat2, policies2, 800);
+  setTrainStatus('Training Evader oracle (Q-learning)...', 60);
+  await sleep(50);
+  const newPol2 = trainOracle(2, metaStrat1, policies1, 800);
+  setTrainStatus('Evaluating new policies...', 80);
+  await sleep(30);
+
+  // Add to pools
+  policies1.push(newPol1);
+  policies2.push(newPol2);
+  const K1 = policies1.length, K2 = policies2.length;
+
+  // Extend empirical game matrix
+  const newEmpGame = Array.from({length: K1}, () => new Array(K2).fill(0));
+  for (let i = 0; i < K1-1; i++)
+    for (let j = 0; j < K2-1; j++)
+      newEmpGame[i][j] = empGame[i][j];
+
+  // Compute new entries (last row and last col)
+  const EVAl_EPS = 60;
+  for (let j = 0; j < K2; j++)
+    newEmpGame[K1-1][j] = evaluateUtility(newPol1, policies2[j], EVAl_EPS);
+  for (let i = 0; i < K1-1; i++)
+    newEmpGame[i][K2-1] = evaluateUtility(policies1[i], newPol2, EVAl_EPS);
+
+  empGame = newEmpGame;
+
+  // Update meta-strategy
+  updateMetaStrategy();
+
+  // Add policy visualization positions (pseudo-embedding)
+  const angle1 = (epochNum / 8) * Math.PI * 2;
+  const r1 = 40 + Math.random() * 50;
+  policyPos1.push([110 + r1 * Math.cos(angle1), 80 + r1 * Math.sin(angle1)]);
+  policyPos2.push([110 + r1 * Math.cos(angle1 + Math.PI), 80 + r1 * Math.sin(angle1 + Math.PI)]);
+
+  // Compute exploitability
+  const exploit = computeExploitPSRO();
+  exploitHist2.push(exploit);
+
+  setTrainStatus(`Epoch ${epochNum} complete. ${K1} policies each.`, 100);
+
+  // Update displays
+  renderEmpiricalGame(K1-1, K2-1);
+  renderMSBars();
+  renderPolicyPool();
+  renderExploitChart2();
+  renderGrid();
+
+  document.getElementById('pool-size').textContent = `${K1}v${K2}`;
+  document.getElementById('exploit-num2').textContent = exploit.toFixed(3);
+
+  addLog2(`<span class="epoch-label">Epoch ${epochNum}</span>
+    <span class="oracle-label"> — New policies trained (Q-learning, 800 ep)</span>
+    <span class="ms-label2"> — Pool: ${K1}×${K2}, Exploit: ${exploit.toFixed(3)}</span>`);
+
+  document.getElementById('btn-epoch').disabled = false;
+  await sleep(30);
+  setTrainStatus('Ready for next epoch.', 0);
+}
+
+function setTrainStatus(msg, pct) {
+  document.getElementById('train-status').textContent = msg;
+  document.getElementById('train-bar').style.width = pct + '%';
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ============================================================
+// RENDERING
+// ============================================================
+function renderGrid() {
+  const canvas = document.getElementById('grid-canvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const cellW = W / GRID, cellH = H / GRID;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#0f3460';
+  ctx.fillRect(0, 0, W, H);
+
+  // Grid lines
+  ctx.strokeStyle = '#1a1a2e';
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= GRID; i++) {
+    ctx.beginPath(); ctx.moveTo(i*cellW, 0); ctx.lineTo(i*cellW, H); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, i*cellH); ctx.lineTo(W, i*cellH); ctx.stroke();
+  }
+
+  // Simulate one step of current meta-strategy playing
+  // Get pursuer and evader positions from a running simulation
+  const pr = simState.pr, pc = simState.pc;
+  const er = simState.er, ec = simState.ec;
+
+  // Pursuer
+  const px = pc * cellW + cellW/2, py = pr * cellH + cellH/2;
+  ctx.fillStyle = '#e94560';
+  ctx.beginPath(); ctx.arc(px, py, cellW*0.35, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = 'white'; ctx.font = `${cellW*0.3}px sans-serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('P', px, py);
+
+  // Evader
+  const ex = ec * cellW + cellW/2, ey = er * cellH + cellH/2;
+  ctx.fillStyle = '#0984e3';
+  ctx.beginPath(); ctx.arc(ex, ey, cellW*0.35, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = 'white';
+  ctx.fillText('E', ex, ey);
+}
+
+// Simulation state for live grid
+let simState = { pr: 0, pc: 0, er: 4, ec: 4, step: 0, maxSteps: 12 };
+let simTimer = null;
+
+function startSimulation() {
+  if (simTimer) clearInterval(simTimer);
+  simTimer = setInterval(simStep, 300);
+}
+
+function simStep() {
+  if (simState.step >= simState.maxSteps) {
+    simState = { pr: Math.floor(Math.random()*GRID), pc: Math.floor(Math.random()*GRID),
+                 er: Math.floor(Math.random()*GRID), ec: Math.floor(Math.random()*GRID), step: 0, maxSteps: 12 };
+    while (simState.pr===simState.er && simState.pc===simState.ec) simState.er = Math.floor(Math.random()*GRID);
+    return;
+  }
+  // Use best current policy from pool
+  const pol1 = policies1[policies1.length - 1];
+  const pol2 = policies2[policies2.length - 1];
+  const s1 = stateIdx(simState.pr, simState.pc, simState.er, simState.ec);
+  const s2 = stateIdx(simState.er, simState.ec, simState.pr, simState.pc);
+  const a1 = samplePolicy(pol1, s1);
+  const a2 = samplePolicy(pol2, s2);
+  const { npr, npc, ner, nec, caught } = step(simState.pr, simState.pc, simState.er, simState.ec, a1, a2);
+  simState.pr = npr; simState.pc = npc; simState.er = ner; simState.ec = nec;
+  simState.step++;
+  if (caught) simState.step = simState.maxSteps;
+  renderGrid();
+}
+
+function renderPolicyPool() {
+  const canvas = document.getElementById('pool-canvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#0f3460';
+  ctx.fillRect(0, 0, W, H);
+
+  // Draw policy dots
+  policyPos1.forEach((pos, i) => {
+    const weight = metaStrat1[i] || 0;
+    ctx.fillStyle = `rgba(233,69,96,${0.3 + weight * 0.7})`;
+    const r = 5 + weight * 12;
+    ctx.beginPath(); ctx.arc(pos[0], pos[1], r, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = 'white'; ctx.font = '9px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(`P${i+1}`, pos[0], pos[1]);
+  });
+
+  policyPos2.forEach((pos, i) => {
+    const weight = metaStrat2[i] || 0;
+    ctx.fillStyle = `rgba(9,132,227,${0.3 + weight * 0.7})`;
+    const r = 5 + weight * 12;
+    ctx.beginPath(); ctx.arc(pos[0]+5, pos[1]+5, r, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = 'white'; ctx.font = '9px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(`E${i+1}`, pos[0]+5, pos[1]+5);
+  });
+
+  // Legend
+  ctx.fillStyle = '#ff6b6b'; ctx.font = '10px sans-serif';
+  ctx.fillText('● Pursuer', 10, 14);
+  ctx.fillStyle = '#74b9ff';
+  ctx.fillText('● Evader', 80, 14);
+  ctx.fillStyle = '#888';
+  ctx.fillText('Size = meta-strategy weight', 10, H-5);
+}
+
+function renderEmpiricalGame(newRow, newCol) {
+  const K1 = policies1.length, K2 = policies2.length;
+  let html = '<table class="eg"><thead><tr><th></th>';
+  for (let j = 0; j < K2; j++) html += `<th class="p2h">E${j+1}</th>`;
+  html += '</tr></thead><tbody>';
+  for (let i = 0; i < K1; i++) {
+    html += `<tr><th class="p1h">P${i+1}</th>`;
+    for (let j = 0; j < K2; j++) {
+      const v = empGame[i][j];
+      const isNew = (i === newRow || j === newCol) ? ' new-entry' : '';
+      const vc = v > 0.05 ? 'pos' : v < -0.05 ? 'neg' : '';
+      const ne = metaStrat1[i] > 0.05 && metaStrat2[j] > 0.05 ? ' style="border:1px solid #55efc4"' : '';
+      html += `<td class="${isNew}"${ne}><span class="${vc}">${v.toFixed(2)}</span></td>`;
+    }
+    html += '</tr>';
+  }
+  html += '</tbody></table>';
+  document.getElementById('eg-container').innerHTML = html;
+}
+
+function renderMSBars() {
+  const K1 = policies1.length, K2 = policies2.length;
+  const maxW = 90;
+  let h1 = '', h2 = '';
+  for (let i = 0; i < K1; i++) {
+    const w = Math.round(metaStrat1[i] * maxW);
+    h1 += `<div class="ms-bar">
+      <div class="ms-label">P${i+1}</div>
+      <div style="flex:1;background:#0f3460;border-radius:2px;height:12px;overflow:hidden">
+        <div class="ms-fill" style="background:#e94560;width:${w}px"></div></div>
+      <div class="ms-val">${(metaStrat1[i]*100).toFixed(0)}%</div>
+    </div>`;
+  }
+  for (let j = 0; j < K2; j++) {
+    const w = Math.round(metaStrat2[j] * maxW);
+    h2 += `<div class="ms-bar">
+      <div class="ms-label">E${j+1}</div>
+      <div style="flex:1;background:#0f3460;border-radius:2px;height:12px;overflow:hidden">
+        <div class="ms-fill" style="background:#0984e3;width:${w}px"></div></div>
+      <div class="ms-val">${(metaStrat2[j]*100).toFixed(0)}%</div>
+    </div>`;
+  }
+  document.getElementById('ms-p1').innerHTML = h1;
+  document.getElementById('ms-p2').innerHTML = h2;
+}
+
+function renderExploitChart2() {
+  const svg = document.getElementById('exploit-svg2');
+  const W = svg.clientWidth || 280, H = 80;
+  if (exploitHist2.length < 2) { svg.innerHTML = '<text x="10" y="40" fill="#888" font-size="11">Run epochs to see exploitability</text>'; return; }
+  const maxE = Math.max(...exploitHist2, 0.01);
+  const pts = exploitHist2.map((v, i) => {
+    const x = 30 + (i / (exploitHist2.length-1)) * (W-40);
+    const y = H - 15 - (v/maxE)*(H-25);
+    return `${x},${y}`;
+  }).join(' ');
+  svg.innerHTML = `
+    <polyline points="${pts}" fill="none" stroke="#a0c4ff" stroke-width="2"/>
+    ${exploitHist2.map((v,i)=>{
+      const x=30+(i/Math.max(1,exploitHist2.length-1))*(W-40);
+      const y=H-15-(v/maxE)*(H-25);
+      return `<circle cx="${x}" cy="${y}" r="3" fill="#74b9ff"/>`;
+    }).join('')}
+    <text x="2" y="15" fill="#888" font-size="9">${maxE.toFixed(2)}</text>
+    <text x="2" y="${H-12}" fill="#888" font-size="9">0</text>
+    <text x="${W/2-15}" y="${H-1}" fill="#888" font-size="9">Epoch</text>
+  `;
+}
+
+function addLog2(html) {
+  const div = document.getElementById('psro-log');
+  const entry = document.createElement('div');
+  entry.className = 'entry';
+  entry.innerHTML = html;
+  div.insertBefore(entry, div.firstChild);
+}
+
+function resetPSRO() {
+  if (autoTimer2) { clearInterval(autoTimer2); autoTimer2 = null; }
+  policies1 = [uniformPolicy()];
+  policies2 = [uniformPolicy()];
+  metaStrat1 = [1.0]; metaStrat2 = [1.0];
+  empGame = [[0.3]];
+  epochNum = 0; exploitHist2 = [];
+  policyPos1 = [[110, 80]]; policyPos2 = [[110, 80]];
+  document.getElementById('epoch-num').textContent = '0';
+  document.getElementById('pool-size').textContent = '1v1';
+  document.getElementById('exploit-num2').textContent = '—';
+  document.getElementById('psro-log').innerHTML = '';
+  renderEmpiricalGame(-1,-1);
+  renderMSBars();
+  renderPolicyPool();
+  renderExploitChart2();
+  setTrainStatus('Ready', 0);
+  document.getElementById('btn-epoch').disabled = false;
+}
+
+function autoRunPSRO() {
+  if (autoTimer2) { clearInterval(autoTimer2); autoTimer2 = null; return; }
+  const go = async () => {
+    if (epochNum >= 7) { clearInterval(autoTimer2); autoTimer2 = null; return; }
+    await runEpoch();
+  };
+  autoTimer2 = setInterval(go, 2500);
+}
+
+// Initialize
+resetPSRO();
+renderGrid();
+startSimulation();
+window.addEventListener('resize', () => { renderExploitChart2(); });
+</script>
+</body>
+</html>

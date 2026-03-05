@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Double Oracle Algorithm</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #ffffff; color: #333333; font-family: 'Segoe UI', sans-serif; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+h2 { text-align: center; padding: 10px; font-size: 1.1em; color: #333333; background: #f5f5f5; flex-shrink: 0; border-bottom: 2px solid #ddd; }
+
+.main { display: flex; flex: 1; gap: 12px; padding: 12px; overflow: hidden; }
+.col { display: flex; flex-direction: column; gap: 10px; }
+.col-left { flex: 1.3; }
+.col-right { flex: 1; }
+
+.card { background: #ffffff; border-radius: 8px; padding: 12px; border: 1px solid #ddd; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+.card h3 { color: #333333; margin-bottom: 8px; font-size: 0.85em; text-transform: uppercase; letter-spacing: 1px; }
+
+/* Matrix display */
+.matrix-wrap { overflow-x: auto; }
+table.matrix { border-collapse: separate; border-spacing: 3px; }
+table.matrix th { background: #f0f0f0; padding: 6px 10px; font-size: 0.75em; text-align: center; border-radius: 3px; border: 1px solid #ddd; color: #333; }
+table.matrix th.p1h { color: #ff6b6b; }
+table.matrix th.p2h { color: #0984e3; }
+table.matrix td { background: #f8f8f8; padding: 8px 10px; text-align: center; font-size: 0.85em; border-radius: 3px; border: 2px solid transparent; min-width: 50px; transition: all 0.4s; }
+table.matrix td.new-cell { animation: flash 0.8s ease; }
+table.matrix td.nash-cell { border-color: #2d8f2d !important; background: #e8f5e9 !important; }
+.pos { color: #2d8f2d; } .neg { color: #d32f2f; }
+
+/* Exploitability chart */
+#exploit-svg { width: 100%; height: 100px; }
+
+/* Buttons */
+.ctrl { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+button { padding: 7px 14px; background: #f0f0f0; color: #333; border: 1px solid #ddd; border-radius: 4px; cursor: pointer; font-size: 0.82em; transition: all 0.2s; }
+button:hover { background: #e94560; color: white; border-color: #e94560; }
+button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* Step log */
+#log { font-size: 0.78em; line-height: 1.7; max-height: 180px; overflow-y: auto; color: #333; }
+#log .entry { padding: 4px 0; border-bottom: 1px solid #ddd; }
+#log .step-label { color: #f57c00; font-weight: bold; }
+#log .br-label { color: #2d8f2d; }
+#log .ne-label { color: #0984e3; }
+#log .conv-label { color: #c2185b; }
+
+/* Current state */
+.state-row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 4px; font-size: 0.82em; }
+.state-box { background: #f5f5f5; padding: 6px 10px; border-radius: 4px; border: 1px solid #ddd; color: #333; }
+.state-box .val { color: #2d8f2d; font-weight: bold; }
+
+/* Strategy bars */
+.strat-bar { display: flex; align-items: center; gap: 6px; margin: 3px 0; font-size: 0.8em; }
+.strat-label { width: 70px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #333; }
+.strat-fill { height: 14px; background: #e94560; border-radius: 2px; transition: width 0.4s; }
+.strat-fill.blue { background: #0984e3; }
+.strat-val { width: 35px; text-align: right; color: #0984e3; }
+
+/* Full game hint */
+.full-game-note { font-size: 0.75em; color: #666; margin-top: 6px; }
+
+@keyframes flash {
+  0%   { background: #e9456044; }
+  50%  { background: #e9456099; }
+  100% { background: #f8f8f8; }
+}
+</style>
+</head>
+<body>
+<h2>Double Oracle Algorithm — Step-by-Step</h2>
+
+<div class="main">
+  <div class="col col-left">
+    <div class="card">
+      <h3>Restricted Game Matrix <span id="matrix-size" style="font-size:0.85em;color:#888"></span></h3>
+      <div class="matrix-wrap" id="matrix-container"></div>
+      <div class="full-game-note" id="full-game-hint"></div>
+    </div>
+
+    <div class="card">
+      <h3>Current Nash Equilibrium (Meta-Strategy)</h3>
+      <div style="display:flex;gap:16px;flex-wrap:wrap;">
+        <div style="flex:1;min-width:160px;">
+          <div style="font-size:0.75em;color:#ff6b6b;margin-bottom:4px">Pursuer (Red)</div>
+          <div id="ne-p1"></div>
+        </div>
+        <div style="flex:1;min-width:160px;">
+          <div style="font-size:0.75em;color:#74b9ff;margin-bottom:4px">Evader (Blue)</div>
+          <div id="ne-p2"></div>
+        </div>
+      </div>
+      <div class="state-row" style="margin-top:8px">
+        <div class="state-box">Exploitability: <span class="val" id="exploit-val">—</span></div>
+        <div class="state-box">Iteration: <span class="val" id="iter-val">0</span></div>
+        <div class="state-box">Strategies: <span class="val" id="strat-count">1v1</span></div>
+      </div>
+    </div>
+
+    <div class="card" style="flex-shrink:0;">
+      <h3>Exploitability Over Iterations</h3>
+      <svg id="exploit-svg"></svg>
+    </div>
+  </div>
+
+  <div class="col col-right">
+    <div class="card">
+      <h3>Controls</h3>
+      <div class="ctrl">
+        <button id="btn-next" onclick="nextStep()">Next Step ▶</button>
+        <button onclick="reset()">Reset</button>
+        <button onclick="autoPlay()">Auto-Play ⟳</button>
+      </div>
+      <div style="margin-top:8px;font-size:0.8em;color:#888" id="phase-hint">
+        Click "Next Step" to begin the Double Oracle algorithm.
+      </div>
+    </div>
+
+    <div class="card" style="flex:1;overflow:hidden;">
+      <h3>Algorithm Log</h3>
+      <div id="log"></div>
+    </div>
+
+    <div class="card">
+      <h3>Algorithm Pseudocode</h3>
+      <div style="font-size:0.75em;line-height:1.8;color:#aaa;font-family:monospace;">
+        <div style="color:#fdcb6e">Initialize: Π⁰ = {π¹,π²} (one each)</div>
+        <div><span style="color:#a0c4ff">repeat:</span></div>
+        <div>&nbsp;&nbsp;σ* ← <span style="color:#55efc4">SolveNE</span>(restricted G^t)</div>
+        <div>&nbsp;&nbsp;π₁' ← <span style="color:#ff6b6b">BR</span>(σ*₂) from full Π₁</div>
+        <div>&nbsp;&nbsp;π₂' ← <span style="color:#74b9ff">BR</span>(σ*₁) from full Π₂</div>
+        <div>&nbsp;&nbsp;Π^{t+1} ← Π^t ∪ {π₁', π₂'}</div>
+        <div><span style="color:#a0c4ff">until:</span> no new strategies added</div>
+        <div style="color:#fd79a8">output: σ* (Nash equilibrium)</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// GAME: 5-action single-step pursuit
+// Actions: 0=Up,1=Down,2=Left,3=Right,4=Stay
+// Grid: both start at center of 5x5 (pos 12); Pursuer wins if catches
+// We use a stylized payoff matrix for the pursuit game
+// (derived: if pursuer and evader move to same cell, +1 for pursuer)
+// For simplicity and pedagogical clarity, use a hand-crafted 5x5 zero-sum matrix
+// that represents the strategic situation without full grid simulation
+// ============================================================
+
+const ACTIONS = ['Up', 'Down', 'Left', 'Right', 'Stay'];
+const N = 5;
+
+// Payoff matrix for Pursuer (P2 payoff = negative)
+// Generated from: pursuer at (2,2), evader at (2,3) on 5x5 grid, single step
+// If they end on same cell: +1; else: -1 * (distance improvement)
+// Simplified stylized version for pedagogy:
+const FULL_A = [
+  // Pursuer \ Evader:  Up    Down  Left  Right  Stay
+  /* Up    */ [ -0.5, -1.0,  -1.0,   0.5,  -0.5],
+  /* Down  */ [ -1.0, -0.5,  -1.0,  -0.5,  -0.5],
+  /* Left  */ [ -1.0, -1.0,  -0.5,   1.0,   0.5],
+  /* Right */ [  0.5, -0.5,   1.0,  -0.5,   0.5],
+  /* Stay  */ [ -0.5, -0.5,   0.5,  -0.5,   0.0]
+];
+
+// ============================================================
+// DO STATE
+// ============================================================
+let pi1 = [4];  // start with Stay
+let pi2 = [4];  // start with Stay
+let currentNE = { x: [1.0], y: [1.0] };
+let iteration = 0;
+let phase = 'solve'; // 'solve' | 'br' | 'expand'
+let pendingBR = null;
+let exploitHistory = [];
+let autoTimer = null;
+
+function getSubMatrix() {
+  return pi1.map(i => pi2.map(j => FULL_A[i][j]));
+}
+
+function solveZeroSumSmall(A, r, c) {
+  // Try support enumeration then replicator fallback
+  for (let sr = 1; sr <= r; sr++) {
+    for (let sc = 1; sc <= c; sc++) {
+      for (const S1 of combinations(range(r), sr)) {
+        for (const S2 of combinations(range(c), sc)) {
+          const res = trySupport(A, S1, S2, r, c);
+          if (res) return res;
+        }
+      }
+    }
+  }
+  return replicatorNE(A, r, c);
+}
+
+function trySupport(A, S1, S2, r, c) {
+  if (S2.length === 1) {
+    const j0 = S2[0];
+    // All strategies in S1 must tie (indifferent) at j0
+    const vals = S1.map(i => A[i][j0]);
+    if (vals.some((v, k) => k > 0 && Math.abs(v - vals[0]) > 1e-9)) return null;
+    const v = vals[0];
+    const x = new Array(r).fill(0); x[S1[0]] = 1.0;
+    const y = new Array(c).fill(0); y[j0] = 1.0;
+    // P1 outside-support: no row outside S1 should beat v
+    for (let i = 0; i < r; i++) if (!S1.includes(i) && A[i][j0] > v + 1e-9) return null;
+    // P2 outside-support: no column outside S2 should give P2 more than -v
+    const v2 = -v;
+    for (let j = 0; j < c; j++) {
+      if (!S2.includes(j)) {
+        const eu2 = S1.reduce((s, i) => s + (-A[i][j]) * x[i], 0);
+        if (eu2 > v2 + 1e-9) return null;
+      }
+    }
+    return { x, y };
+  }
+  if (S1.length === 1) {
+    const i0 = S1[0];
+    // All strategies in S2 must tie for P2 at i0
+    const vals = S2.map(j => -A[i0][j]);
+    if (vals.some((v, k) => k > 0 && Math.abs(v - vals[0]) > 1e-9)) return null;
+    const v2 = vals[0];
+    const x = new Array(r).fill(0); x[i0] = 1.0;
+    const y = new Array(c).fill(0); y[S2[0]] = 1.0;
+    // P2 outside-support: no column outside S2 should beat v2 for P2
+    for (let j = 0; j < c; j++) if (!S2.includes(j) && (-A[i0][j]) > v2 + 1e-9) return null;
+    // P1 outside-support: no row outside S1 should beat -v2 for P1
+    const v1 = -v2;
+    for (let i = 0; i < r; i++) {
+      if (!S1.includes(i)) {
+        const eu1 = S2.reduce((s, j) => s + A[i][j] * y[j], 0);
+        if (eu1 > v1 + 1e-9) return null;
+      }
+    }
+    return { x, y };
+  }
+
+  const mat = [];
+  for (let k = 1; k < S1.length; k++) {
+    mat.push([...S2.map(j => A[S1[0]][j] - A[S1[k]][j]), 0]);
+  }
+  mat.push([...S2.map(() => 1), 1]);
+  const ySol = gaussSolve(mat, S2.length);
+  if (!ySol || ySol.some(v => v < -1e-9)) return null;
+
+  const mat2 = [];
+  for (let k = 1; k < S2.length; k++) {
+    mat2.push([...S1.map(i => A[i][S2[0]] - A[i][S2[k]]), 0]);
+  }
+  mat2.push([...S1.map(() => 1), 1]);
+  const xSol = gaussSolve(mat2, S1.length);
+  if (!xSol || xSol.some(v => v < -1e-9)) return null;
+
+  const x = new Array(r).fill(0); S1.forEach((i, k) => { x[i] = xSol[k]; });
+  const y = new Array(c).fill(0); S2.forEach((j, k) => { y[j] = ySol[k]; });
+
+  const v1 = S2.reduce((s, j) => s + A[S1[0]][j] * y[j], 0);
+  for (let i = 0; i < r; i++) {
+    if (!S1.includes(i) && S2.reduce((s, j) => s + A[i][j] * y[j], 0) > v1 + 1e-8) return null;
+  }
+  const v2 = -v1;
+  for (let j = 0; j < c; j++) {
+    if (!S2.includes(j) && S1.reduce((s, i) => s + (-A[i][j]) * x[i], 0) > v2 + 1e-8) return null;
+  }
+  return { x, y };
+}
+
+function gaussSolve(aug, n) {
+  const m = aug.map(r => [...r]);
+  for (let col = 0; col < n; col++) {
+    let pivot = -1;
+    for (let row = col; row < m.length; row++) {
+      if (Math.abs(m[row][col]) > 1e-12) { pivot = row; break; }
+    }
+    if (pivot === -1) return null;
+    [m[col], m[pivot]] = [m[pivot], m[col]];
+    const sc = m[col][col];
+    m[col] = m[col].map(v => v / sc);
+    for (let row = 0; row < m.length; row++) {
+      if (row !== col && Math.abs(m[row][col]) > 1e-12) {
+        const f = m[row][col];
+        m[row] = m[row].map((v, k) => v - f * m[col][k]);
+      }
+    }
+  }
+  return m.slice(0, n).map(row => row[n]);
+}
+
+function replicatorNE(A, r, c) {
+  let x = Array(r).fill(1/r), y = Array(c).fill(1/c);
+  for (let iter = 0; iter < 8000; iter++) {
+    const Ay = x.map((_, i) => y.reduce((s, yj, j) => s + A[i][j] * yj, 0));
+    const xAy = x.reduce((s, xi, i) => s + xi * Ay[i], 0);
+    x = x.map((xi, i) => Math.max(1e-7, xi * (1 + 0.005 * (Ay[i] - xAy))));
+    const sx = x.reduce((a,b)=>a+b,0); x = x.map(v=>v/sx);
+    const ATx = y.map((_, j) => x.reduce((s, xi, i) => s - xi * A[i][j], 0));
+    const yATx = y.reduce((s, yj, j) => s + yj * ATx[j], 0);
+    y = y.map((yj, j) => Math.max(1e-7, yj * (1 + 0.005 * (ATx[j] - yATx))));
+    const sy = y.reduce((a,b)=>a+b,0); y = y.map(v=>v/sy);
+  }
+  return { x, y };
+}
+
+function computeExploitability(xFull, yFull) {
+  // xFull, yFull are distributions over pi1, pi2 indices
+  // Best response utility for P1 against yFull
+  let eu1 = 0;
+  for (let i = 0; i < pi1.length; i++)
+    for (let j = 0; j < pi2.length; j++)
+      eu1 += xFull[i] * yFull[j] * FULL_A[pi1[i]][pi2[j]];
+
+  let maxEU1 = -Infinity;
+  for (let ia = 0; ia < N; ia++) {
+    let eu = 0;
+    for (let j = 0; j < pi2.length; j++) eu += yFull[j] * FULL_A[ia][pi2[j]];
+    if (eu > maxEU1) maxEU1 = eu;
+  }
+  // Best response for P2 against xFull
+  let maxEU2 = -Infinity;
+  for (let ja = 0; ja < N; ja++) {
+    let eu = 0;
+    for (let i = 0; i < pi1.length; i++) eu += xFull[i] * (-FULL_A[pi1[i]][ja]);
+    if (eu > maxEU2) maxEU2 = eu;
+  }
+  const ex1 = Math.max(0, maxEU1 - eu1);
+  const ex2 = Math.max(0, maxEU2 - (-eu1));
+  return ex1 + ex2;
+}
+
+function computeFullBR(yFull) {
+  let best = -Infinity, bestA = 0;
+  for (let ia = 0; ia < N; ia++) {
+    let eu = 0;
+    for (let j = 0; j < pi2.length; j++) eu += yFull[j] * FULL_A[ia][pi2[j]];
+    if (eu > best) { best = eu; bestA = ia; }
+  }
+  return bestA;
+}
+
+function computeFullBR2(xFull) {
+  let best = -Infinity, bestA = 0;
+  for (let ja = 0; ja < N; ja++) {
+    let eu = 0;
+    for (let i = 0; i < pi1.length; i++) eu += xFull[i] * (-FULL_A[pi1[i]][ja]);
+    if (eu > best) { best = eu; bestA = ja; }
+  }
+  return bestA;
+}
+
+function range(n) { return [...Array(n).keys()]; }
+function combinations(arr, k) {
+  if (k === 0) return [[]];
+  if (arr.length === 0) return [];
+  const [first, ...rest] = arr;
+  return [...combinations(rest, k-1).map(c=>[first,...c]), ...combinations(rest, k)];
+}
+
+// ============================================================
+// RENDERING
+// ============================================================
+function renderMatrix(flashCells) {
+  flashCells = flashCells || [];
+  const r = pi1.length, c = pi2.length;
+  let html = '<table class="matrix"><thead><tr><th class="corner"></th>';
+  pi2.forEach(j => { html += `<th class="p2h">${ACTIONS[j]}</th>`; });
+  html += '</tr></thead><tbody>';
+  for (let i = 0; i < r; i++) {
+    html += `<tr><th class="p1h">${ACTIONS[pi1[i]]}</th>`;
+    for (let j = 0; j < c; j++) {
+      const v = FULL_A[pi1[i]][pi2[j]];
+      const cls = (flashCells.some(([fi,fj]) => fi===i && fj===j)) ? ' new-cell' : '';
+      const ne = currentNE.x[i] > 0.05 && currentNE.y[j] > 0.05 ? ' nash-cell' : '';
+      const vc = v > 0 ? 'pos' : v < 0 ? 'neg' : '';
+      html += `<td class="${cls}${ne}"><span class="${vc}">${v.toFixed(1)}</span></td>`;
+    }
+    html += '</tr>';
+  }
+  html += '</tbody></table>';
+  document.getElementById('matrix-container').innerHTML = html;
+  document.getElementById('matrix-size').textContent = `(${r}×${c})`;
+  document.getElementById('full-game-hint').textContent =
+    `Full game: ${N}×${N} = 25 entries. Restricted game grows as best responses are found.`;
+}
+
+function renderNEBars() {
+  const r = pi1.length, c = pi2.length;
+  const maxW = 120;
+  let h1 = '', h2 = '';
+  for (let i = 0; i < r; i++) {
+    const w = Math.round(currentNE.x[i] * maxW);
+    h1 += `<div class="strat-bar">
+      <div class="strat-label">${ACTIONS[pi1[i]]}</div>
+      <div style="flex:1;background:#0f3460;border-radius:2px;height:14px;overflow:hidden">
+        <div class="strat-fill" style="width:${w}px"></div></div>
+      <div class="strat-val">${(currentNE.x[i]*100).toFixed(0)}%</div>
+    </div>`;
+  }
+  for (let j = 0; j < c; j++) {
+    const w = Math.round(currentNE.y[j] * maxW);
+    h2 += `<div class="strat-bar">
+      <div class="strat-label">${ACTIONS[pi2[j]]}</div>
+      <div style="flex:1;background:#0f3460;border-radius:2px;height:14px;overflow:hidden">
+        <div class="strat-fill blue" style="width:${w}px"></div></div>
+      <div class="strat-val">${(currentNE.y[j]*100).toFixed(0)}%</div>
+    </div>`;
+  }
+  document.getElementById('ne-p1').innerHTML = h1;
+  document.getElementById('ne-p2').innerHTML = h2;
+}
+
+function renderExploitChart() {
+  const svg = document.getElementById('exploit-svg');
+  const W = svg.clientWidth || 350, H = 100;
+  if (exploitHistory.length < 2) { svg.innerHTML = '<text x="10" y="50" fill="#888" font-size="12">Run iterations to see exploitability decrease</text>'; return; }
+  const maxE = Math.max(...exploitHistory, 0.01);
+  const pts = exploitHistory.map((v, i) => {
+    const x = 30 + (i / (exploitHistory.length - 1)) * (W - 50);
+    const y = H - 15 - (v / maxE) * (H - 25);
+    return `${x},${y}`;
+  }).join(' ');
+  svg.innerHTML = `
+    <polyline points="${pts}" fill="none" stroke="#e94560" stroke-width="2"/>
+    ${exploitHistory.map((v, i) => {
+      const x = 30 + (i / Math.max(1, exploitHistory.length-1)) * (W-50);
+      const y = H - 15 - (v / maxE) * (H-25);
+      return `<circle cx="${x}" cy="${y}" r="3" fill="#ff6b6b"/>`;
+    }).join('')}
+    <text x="2" y="15" fill="#888" font-size="10">${maxE.toFixed(2)}</text>
+    <text x="2" y="${H-12}" fill="#888" font-size="10">0</text>
+    <text x="${W/2-20}" y="${H-1}" fill="#888" font-size="10">Iteration</text>
+    <text x="0" y="${H/2}" fill="#a0c4ff" font-size="10" transform="rotate(-90,10,${H/2})">Exploit.</text>
+  `;
+}
+
+function addLog(html) {
+  const div = document.getElementById('log');
+  const entry = document.createElement('div');
+  entry.className = 'entry';
+  entry.innerHTML = html;
+  div.insertBefore(entry, div.firstChild);
+}
+
+// ============================================================
+// ALGORITHM STEPS
+// ============================================================
+function nextStep() {
+  if (phase === 'solve') {
+    stepSolve();
+  } else if (phase === 'br') {
+    stepBR();
+  } else if (phase === 'expand') {
+    stepExpand();
+  }
+}
+
+function stepSolve() {
+  const A = getSubMatrix();
+  const r = pi1.length, c = pi2.length;
+  const ne = solveZeroSumSmall(A, r, c);
+  currentNE = ne;
+
+  const exploit = computeExploitability(ne.x, ne.y);
+  exploitHistory.push(exploit);
+
+  renderMatrix([]);
+  renderNEBars();
+  renderExploitChart();
+  document.getElementById('exploit-val').textContent = exploit.toFixed(4);
+  document.getElementById('iter-val').textContent = iteration;
+  document.getElementById('strat-count').textContent = `${pi1.length}v${pi2.length}`;
+
+  const mix1 = pi1.map((a, i) => `${ACTIONS[a]}:${(ne.x[i]*100).toFixed(0)}%`).join(', ');
+  const mix2 = pi2.map((a, j) => `${ACTIONS[a]}:${(ne.y[j]*100).toFixed(0)}%`).join(', ');
+  addLog(`<span class="step-label">Step ${iteration*3+1} — SOLVE</span>
+    <span class="ne-label"><br>NE of restricted game (${pi1.length}×${pi2.length}):<br>
+    P1: [${mix1}]<br>P2: [${mix2}]</span>
+    <span class="conv-label"><br>Exploitability: ${exploit.toFixed(4)}</span>`);
+
+  document.getElementById('phase-hint').textContent = 'NE of restricted game found. Now computing best responses from the full strategy space...';
+
+  // Compute BRs immediately to show in next step
+  pendingBR = {
+    br1: computeFullBR(ne.y),
+    br2: computeFullBR2(ne.x)
+  };
+  phase = 'br';
+}
+
+function stepBR() {
+  const { br1, br2 } = pendingBR;
+  const alreadyHas1 = pi1.includes(br1);
+  const alreadyHas2 = pi2.includes(br2);
+
+  addLog(`<span class="step-label">Step ${iteration*3+2} — BEST RESPONSE</span>
+    <span class="br-label"><br>P1 BR to opponent NE: <strong>${ACTIONS[br1]}</strong> ${alreadyHas1 ? '(already in pool)' : '(NEW)'}<br>
+    P2 BR to opponent NE: <strong>${ACTIONS[br2]}</strong> ${alreadyHas2 ? '(already in pool)' : '(NEW)'}</span>`);
+
+  document.getElementById('phase-hint').textContent =
+    alreadyHas1 && alreadyHas2
+      ? 'No new strategies found — algorithm has CONVERGED!'
+      : `New strategies found: P1 adds "${ACTIONS[br1]}", P2 adds "${ACTIONS[br2]}". Click to expand the game.`;
+
+  if (alreadyHas1 && alreadyHas2) {
+    addLog(`<span class="conv-label">✓ CONVERGED — No new best responses. Nash Equilibrium found!</span>`);
+    document.getElementById('btn-next').disabled = true;
+    phase = 'done';
+    if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+    return;
+  }
+
+  phase = 'expand';
+}
+
+function stepExpand() {
+  const { br1, br2 } = pendingBR;
+  const alreadyHas1 = pi1.includes(br1);
+  const alreadyHas2 = pi2.includes(br2);
+  const flashCells = [];
+
+  if (!alreadyHas1) {
+    pi1.push(br1);
+    // Flash new row
+    for (let j = 0; j < pi2.length; j++) flashCells.push([pi1.length-1, j]);
+  }
+  if (!alreadyHas2) {
+    pi2.push(br2);
+    // Flash new column
+    for (let i = 0; i < pi1.length; i++) flashCells.push([i, pi2.length-1]);
+  }
+
+  iteration++;
+  renderMatrix(flashCells);
+  document.getElementById('strat-count').textContent = `${pi1.length}v${pi2.length}`;
+
+  addLog(`<span class="step-label">Step ${iteration*3} — EXPAND</span>
+    <span class="br-label"> Restricted game now ${pi1.length}×${pi2.length}</span>`);
+
+  document.getElementById('phase-hint').textContent = `Game expanded to ${pi1.length}×${pi2.length}. Solving new NE...`;
+  phase = 'solve';
+}
+
+function reset() {
+  if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+  pi1 = [4]; pi2 = [4];
+  currentNE = { x: [1.0], y: [1.0] };
+  iteration = 0; phase = 'solve'; pendingBR = null;
+  exploitHistory = [];
+  document.getElementById('btn-next').disabled = false;
+  document.getElementById('log').innerHTML = '';
+  document.getElementById('exploit-val').textContent = '—';
+  document.getElementById('iter-val').textContent = '0';
+  document.getElementById('strat-count').textContent = '1v1';
+  document.getElementById('ne-p1').innerHTML = '';
+  document.getElementById('ne-p2').innerHTML = '';
+  document.getElementById('phase-hint').textContent = 'Click "Next Step" to begin the Double Oracle algorithm.';
+  renderMatrix([]);
+  renderExploitChart();
+}
+
+let autoSpeed = 1200;
+function autoPlay() {
+  if (autoTimer) { clearInterval(autoTimer); autoTimer = null; return; }
+  autoTimer = setInterval(() => {
+    if (phase === 'done') { clearInterval(autoTimer); autoTimer = null; return; }
+    nextStep();
+  }, autoSpeed);
+}
+
+// Initialize
+reset();
+window.addEventListener('resize', renderExploitChart);
+</script>
+</body>
+</html>

@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Normal-Form Games</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #ffffff; color: #333333; font-family: 'Segoe UI', sans-serif; height: 100vh; display: flex; flex-direction: column; }
+
+h2 { text-align: center; padding: 12px; font-size: 1.2em; color: #333333; letter-spacing: 1px; background: #f5f5f5; border-bottom: 2px solid #ddd; }
+
+.container { display: flex; flex: 1; gap: 16px; padding: 16px; align-items: flex-start; }
+
+.left { flex: 1.2; display: flex; flex-direction: column; gap: 12px; }
+.right { flex: 1; display: flex; flex-direction: column; gap: 12px; }
+
+.card { background: #ffffff; border-radius: 8px; padding: 14px; border: 1px solid #ddd; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+.card h3 { color: #333333; margin-bottom: 10px; font-size: 0.95em; text-transform: uppercase; letter-spacing: 1px; }
+
+/* Game selector */
+.tabs { display: flex; gap: 8px; margin-bottom: 8px; }
+.tab { padding: 6px 14px; border-radius: 4px; cursor: pointer; font-size: 0.85em; border: 1px solid #ddd; background: #f8f8f8; color: #333; transition: all 0.2s; }
+.tab.active { background: #e94560; border-color: #e94560; color: white; }
+
+/* Payoff table */
+#payoff-table { width: 100%; border-collapse: separate; border-spacing: 4px; }
+#payoff-table th { background: #f0f0f0; padding: 8px 12px; font-size: 0.8em; text-align: center; border: 1px solid #ddd; }
+#payoff-table th.p1-label { color: #ff6b6b; }
+#payoff-table th.p2-label { color: #0984e3; }
+#payoff-table td { background: #f8f8f8; padding: 10px; text-align: center; font-size: 1em; cursor: pointer; border-radius: 4px; transition: all 0.2s; border: 2px solid transparent; min-width: 60px; }
+#payoff-table td:hover { border-color: #0984e3; transform: scale(1.05); }
+#payoff-table td.br-row { border-top: 2px solid #ff6b6b; border-bottom: 2px solid #ff6b6b; }
+#payoff-table td.br-col { border-left: 2px solid #0984e3; border-right: 2px solid #0984e3; }
+#payoff-table td.nash { background: #e8f5e9 !important; border-color: #2d8f2d !important; box-shadow: 0 0 12px #2d8f2d44; }
+#payoff-table td.highlighted { background: #e3f2fd !important; }
+.payoff-pos { color: #2d8f2d; font-weight: bold; }
+.payoff-neg { color: #d32f2f; font-weight: bold; }
+.payoff-zero { color: #0984e3; }
+
+/* Row/col labels */
+.corner { background: transparent !important; }
+
+/* Controls */
+.controls { display: flex; flex-wrap: wrap; gap: 8px; }
+button { padding: 8px 16px; background: #f0f0f0; color: #333; border: 1px solid #ddd; border-radius: 4px; cursor: pointer; font-size: 0.85em; transition: all 0.2s; }
+button:hover { background: #e94560; color: white; border-color: #e94560; }
+button.active { background: #e94560; color: white; border-color: #e94560; }
+
+/* Mixed strategy sliders */
+.mix-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 0.85em; }
+.mix-row label { width: 60px; color: #333; }
+.mix-row input[type=range] { flex: 1; accent-color: #0984e3; }
+.mix-row .val { width: 40px; text-align: right; color: #2d8f2d; }
+
+/* Info panel */
+.info-box { background: #f5f5f5; border-left: 3px solid #0984e3; padding: 10px; border-radius: 0 4px 4px 0; font-size: 0.85em; line-height: 1.6; color: #333; }
+.info-box .highlight { color: #2d8f2d; font-weight: bold; }
+.info-box .warn { color: #f57c00; }
+
+/* Expected utility bar */
+.eu-bar { display: flex; gap: 12px; align-items: center; margin-top: 8px; }
+.eu-bar .label { font-size: 0.8em; width: 80px; color: #333; }
+.eu-bar .bar-wrap { flex: 1; background: #e0e0e0; border-radius: 3px; height: 16px; overflow: hidden; }
+.eu-bar .bar { height: 100%; border-radius: 3px; transition: width 0.3s; }
+.eu-bar .bar-r { background: linear-gradient(90deg, #e94560, #ff6b6b); }
+.eu-bar .bar-b { background: linear-gradient(90deg, #0984e3, #74b9ff); }
+.eu-bar .eu-val { width: 50px; text-align: right; font-size: 0.85em; color: #333; }
+
+/* NE annotation */
+#ne-info { margin-top: 8px; font-size: 0.85em; line-height: 1.7; color: #333; }
+#ne-info span { color: #2d8f2d; }
+
+.legend { display: flex; gap: 16px; font-size: 0.75em; flex-wrap: wrap; }
+.legend-item { display: flex; align-items: center; gap: 6px; }
+.legend-box { width: 14px; height: 14px; border-radius: 2px; }
+</style>
+</head>
+<body>
+<h2>Normal-Form Games &amp; Nash Equilibrium</h2>
+
+<div class="container">
+  <div class="left">
+    <div class="card">
+      <h3>Choose a Game</h3>
+      <div class="tabs">
+        <div class="tab active" onclick="setGame('rps')">Rock-Paper-Scissors</div>
+        <div class="tab" onclick="setGame('pursuit')">Single-Step Pursuit</div>
+        <div class="tab" onclick="setGame('pd')">Prisoner's Dilemma</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Payoff Matrix <span style="font-size:0.75em;color:#888">(Red Pursuer / Blue Evader)</span></h3>
+      <div style="overflow-x:auto">
+        <table id="payoff-table"></table>
+      </div>
+      <div style="margin-top:10px" class="legend">
+        <div class="legend-item"><div class="legend-box" style="border:2px solid #ff6b6b"></div> Pursuer best response</div>
+        <div class="legend-item"><div class="legend-box" style="border:2px solid #74b9ff"></div> Evader best response</div>
+        <div class="legend-item"><div class="legend-box" style="background:#1a472a;border:2px solid #55efc4"></div> Nash Equilibrium</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Controls</h3>
+      <div class="controls">
+        <button onclick="showPureBR()">Show Best Responses</button>
+        <button id="btn-ne" onclick="showNE()">Find Nash Equilibrium</button>
+        <button onclick="clearHighlights()">Clear</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="right">
+    <div class="card">
+      <h3>Mixed Strategies</h3>
+      <div style="margin-bottom:6px;font-size:0.8em;color:#888">Adjust Pursuer's (Red) mixing:</div>
+      <div id="p1-sliders"></div>
+      <div style="margin-top:10px;margin-bottom:6px;font-size:0.8em;color:#888">Adjust Evader's (Blue) mixing:</div>
+      <div id="p2-sliders"></div>
+      <div class="eu-bar" style="margin-top:12px">
+        <div class="label" style="color:#ff6b6b">Pursuer EU</div>
+        <div class="bar-wrap"><div class="bar bar-r" id="bar-p1" style="width:50%"></div></div>
+        <div class="eu-val" id="eu-p1">0.00</div>
+      </div>
+      <div class="eu-bar">
+        <div class="label" style="color:#74b9ff">Evader EU</div>
+        <div class="bar-wrap"><div class="bar bar-b" id="bar-p2" style="width:50%"></div></div>
+        <div class="eu-val" id="eu-p2">0.00</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Nash Equilibrium</h3>
+      <div id="ne-info" class="info-box">
+        Click <strong>"Find Nash Equilibrium"</strong> to compute and highlight the NE.
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Key Insight</h3>
+      <div class="info-box" id="insight-box">
+        Hover over cells in the matrix to see payoffs. Best responses are the strategies that maximize each player's payoff given the opponent's strategy.<br><br>
+        <span class="warn">If no pure Nash Equilibrium exists, players must mix — any predictable pure strategy can be exploited.</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// GAME DEFINITIONS
+// ============================================================
+const GAMES = {
+  rps: {
+    name: 'Rock-Paper-Scissors',
+    p1: ['Rock', 'Paper', 'Scissors'],
+    p2: ['Rock', 'Paper', 'Scissors'],
+    // payoff for P1 (P2 = -P1, zero-sum)
+    A: [
+      [0, -1, 1],
+      [1,  0,-1],
+      [-1, 1, 0]
+    ],
+    insight: 'RPS has NO pure NE. The unique NE is mixing uniformly: (1/3, 1/3, 1/3). Any predictable bias is immediately exploitable!',
+    p1label: 'Player 1',
+    p2label: 'Player 2'
+  },
+  pursuit: {
+    name: 'Single-Step Pursuit (Adjacent, 1D)',
+    p1: ['Left', 'Right', 'Stay'],
+    p2: ['Left', 'Right', 'Stay'],
+    // Pursuer wants to match Evader's cell
+    // If they match: +1 Pursuer; if not: -1 Pursuer
+    A: [
+      [ 1, -1, -1],
+      [-1,  1, -1],
+      [-1, -1,  0]
+    ],
+    insight: 'Pursuit has no pure NE in the matching positions. Pursuer must randomize to be unpredictable; Evader must mix to avoid being caught. The NE requires both to mix over Left and Right.',
+    p1label: 'Pursuer (Red)',
+    p2label: 'Evader (Blue)'
+  },
+  pd: {
+    name: "Prisoner's Dilemma",
+    p1: ['Cooperate', 'Defect'],
+    p2: ['Cooperate', 'Defect'],
+    // General sum — payoffs are (P1, P2) separately
+    A: [
+      [3, 0],
+      [4, 1]
+    ],
+    B: [
+      [3, 4],
+      [0, 1]
+    ],
+    insight: "The unique NE is (Defect, Defect) — a pure strategy NE. Both players have a dominant strategy to defect. This is a classic example of how individual rationality leads to collectively suboptimal outcomes.",
+    p1label: 'Prisoner 1',
+    p2label: 'Prisoner 2',
+    generalSum: true
+  }
+};
+
+let currentGame = 'rps';
+let p1Mix = [], p2Mix = [];
+let showingBR = false;
+let showingNE = false;
+let neProfile = null;
+
+function setGame(name) {
+  currentGame = name;
+  document.querySelectorAll('.tab').forEach((t, i) => {
+    t.classList.toggle('active', ['rps','pursuit','pd'][i] === name);
+  });
+  clearHighlights();
+  buildTable();
+  buildSliders();
+  document.getElementById('ne-info').innerHTML = 'Click <strong>"Find Nash Equilibrium"</strong> to compute and highlight the NE.';
+  neProfile = null;
+  updateInsight();
+}
+
+function buildTable() {
+  const g = GAMES[currentGame];
+  const rows = g.p1.length;
+  const cols = g.p2.length;
+  let html = '<thead><tr><th class="corner"></th>';
+  for (let j = 0; j < cols; j++) {
+    html += `<th class="p2-label">${g.p2[j]}</th>`;
+  }
+  html += '</tr></thead><tbody>';
+  for (let i = 0; i < rows; i++) {
+    html += `<tr><th class="p1-label">${g.p1[i]}</th>`;
+    for (let j = 0; j < cols; j++) {
+      const a = g.A[i][j];
+      const b = g.generalSum ? g.B[i][j] : -a;
+      const aClass = a > 0 ? 'payoff-pos' : a < 0 ? 'payoff-neg' : 'payoff-zero';
+      const bClass = b > 0 ? 'payoff-pos' : b < 0 ? 'payoff-neg' : 'payoff-zero';
+      const label = g.generalSum ? `<span class="${aClass}">${a}</span>, <span class="${bClass}">${b}</span>` : `<span class="${aClass}">${a}</span>`;
+      html += `<td id="cell-${i}-${j}" onmouseenter="hoverCell(${i},${j})" onmouseleave="unhoverCell()">${label}</td>`;
+    }
+    html += '</tr>';
+  }
+  html += '</tbody>';
+  document.getElementById('payoff-table').innerHTML = html;
+}
+
+function buildSliders() {
+  const g = GAMES[currentGame];
+  const r = g.p1.length;
+  const c = g.p2.length;
+  p1Mix = Array(r).fill(1/r);
+  p2Mix = Array(c).fill(1/c);
+
+  function makeSliders(containerId, mix, actions, colorClass, player) {
+    const div = document.getElementById(containerId);
+    div.innerHTML = '';
+    actions.forEach((a, i) => {
+      const row = document.createElement('div');
+      row.className = 'mix-row';
+      row.innerHTML = `<label>${a}</label>
+        <input type="range" min="0" max="100" value="${Math.round(mix[i]*100)}"
+          oninput="updateMix(${player},${i},this.value,${actions.length})">
+        <div class="val" id="mix-val-${player}-${i}">${(mix[i]*100).toFixed(0)}%</div>`;
+      div.appendChild(row);
+    });
+  }
+  makeSliders('p1-sliders', p1Mix, g.p1, 'p1', 1);
+  makeSliders('p2-sliders', p2Mix, g.p2, 'p2', 2);
+  updateEU();
+}
+
+function updateMix(player, idx, val, n) {
+  const mix = player === 1 ? p1Mix : p2Mix;
+  mix[idx] = parseInt(val) / 100;
+  // renormalize others proportionally
+  const rest = 1 - mix[idx];
+  const others = mix.reduce((s, v, i) => s + (i !== idx ? v : 0), 0);
+  if (others > 0) {
+    mix.forEach((v, i) => { if (i !== idx) mix[i] = v / others * rest; });
+  } else {
+    mix.forEach((v, i) => { if (i !== idx) mix[i] = rest / (n - 1); });
+  }
+  // update displays
+  mix.forEach((v, i) => {
+    const el = document.getElementById(`mix-val-${player}-${i}`);
+    const sl = document.querySelectorAll(`#p${player}-sliders input`)[i];
+    if (el) el.textContent = (v * 100).toFixed(0) + '%';
+    if (sl) sl.value = Math.round(v * 100);
+  });
+  updateEU();
+}
+
+function getPayoff(i, j) {
+  const g = GAMES[currentGame];
+  return { p1: g.A[i][j], p2: g.generalSum ? g.B[i][j] : -g.A[i][j] };
+}
+
+function computeEU() {
+  const g = GAMES[currentGame];
+  let eu1 = 0, eu2 = 0;
+  for (let i = 0; i < g.p1.length; i++) {
+    for (let j = 0; j < g.p2.length; j++) {
+      const { p1, p2 } = getPayoff(i, j);
+      eu1 += p1Mix[i] * p2Mix[j] * p1;
+      eu2 += p1Mix[i] * p2Mix[j] * p2;
+    }
+  }
+  return { eu1, eu2 };
+}
+
+function updateEU() {
+  const { eu1, eu2 } = computeEU();
+  const g = GAMES[currentGame];
+  // find max possible payoffs for bar scaling
+  let maxAbs = 0;
+  for (let i = 0; i < g.p1.length; i++)
+    for (let j = 0; j < g.p2.length; j++) {
+      maxAbs = Math.max(maxAbs, Math.abs(g.A[i][j]));
+      if (g.generalSum) maxAbs = Math.max(maxAbs, Math.abs(g.B[i][j]));
+    }
+  const toWidth = v => Math.max(0, Math.min(100, (v + maxAbs) / (2 * maxAbs) * 100));
+  document.getElementById('bar-p1').style.width = toWidth(eu1) + '%';
+  document.getElementById('bar-p2').style.width = toWidth(eu2) + '%';
+  document.getElementById('eu-p1').textContent = eu1.toFixed(2);
+  document.getElementById('eu-p2').textContent = eu2.toFixed(2);
+}
+
+function hoverCell(i, j) {
+  const g = GAMES[currentGame];
+  const { p1, p2 } = getPayoff(i, j);
+  document.getElementById('insight-box').innerHTML =
+    `<strong>${g.p1label}: ${g.p1[i]}</strong> vs <strong>${g.p2label}: ${g.p2[j]}</strong><br><br>` +
+    `Payoff: <span class="highlight">${g.p1label}: ${p1 > 0 ? '+' : ''}${p1}</span>, ` +
+    `<span class="highlight">${g.p2label}: ${p2 > 0 ? '+' : ''}${p2}</span>`;
+  const cell = document.getElementById(`cell-${i}-${j}`);
+  if (cell) cell.style.transform = 'scale(1.1)';
+}
+
+function unhoverCell() {
+  updateInsight();
+  document.querySelectorAll('#payoff-table td').forEach(c => { c.style.transform = ''; });
+}
+
+function updateInsight() {
+  document.getElementById('insight-box').innerHTML =
+    GAMES[currentGame].insight;
+}
+
+// ============================================================
+// BEST RESPONSES
+// ============================================================
+function getBR() {
+  const g = GAMES[currentGame];
+  const r = g.p1.length, c = g.p2.length;
+  // P1 BR for each P2 column
+  const brRow = [];
+  for (let j = 0; j < c; j++) {
+    let best = -Infinity, bestIs = [];
+    for (let i = 0; i < r; i++) {
+      if (g.A[i][j] > best) { best = g.A[i][j]; bestIs = [i]; }
+      else if (g.A[i][j] === best) bestIs.push(i);
+    }
+    brRow.push(bestIs);
+  }
+  // P2 BR for each P1 row
+  const brCol = [];
+  for (let i = 0; i < r; i++) {
+    let best = -Infinity, bestJs = [];
+    for (let j = 0; j < c; j++) {
+      const p2 = g.generalSum ? g.B[i][j] : -g.A[i][j];
+      if (p2 > best) { best = p2; bestJs = [j]; }
+      else if (p2 === best) bestJs.push(j);
+    }
+    brCol.push(bestJs);
+  }
+  return { brRow, brCol };
+}
+
+function showPureBR() {
+  clearHighlights();
+  showingBR = true;
+  const g = GAMES[currentGame];
+  const { brRow, brCol } = getBR();
+  const r = g.p1.length, c = g.p2.length;
+  for (let i = 0; i < r; i++) {
+    for (let j = 0; j < c; j++) {
+      const cell = document.getElementById(`cell-${i}-${j}`);
+      const isBR1 = brRow[j].includes(i);
+      const isBR2 = brCol[i].includes(j);
+      if (isBR1) cell.style.borderTop = '2px solid #ff6b6b';
+      if (isBR1) cell.style.borderBottom = '2px solid #ff6b6b';
+      if (isBR2) cell.style.borderLeft = '2px solid #74b9ff';
+      if (isBR2) cell.style.borderRight = '2px solid #74b9ff';
+    }
+  }
+  // Pure NE: both BR
+  const pureNE = [];
+  for (let i = 0; i < r; i++)
+    for (let j = 0; j < c; j++)
+      if (brRow[j].includes(i) && brCol[i].includes(j)) pureNE.push([i, j]);
+
+  let info = `<strong>Best responses highlighted</strong><br><span style="color:#ff6b6b">Red border</span>: Pursuer's best response to each column.<br><span style="color:#74b9ff">Blue border</span>: Evader's best response to each row.<br><br>`;
+  if (pureNE.length > 0) {
+    info += `<span class="highlight">Pure Nash Equilibria found at: ${pureNE.map(([i,j]) => `(${g.p1[i]}, ${g.p2[j]})`).join(', ')}</span>`;
+  } else {
+    info += `<span class="warn">No pure Nash Equilibrium exists! Best responses cycle — must use mixed strategies.</span>`;
+  }
+  document.getElementById('ne-info').innerHTML = info;
+}
+
+// ============================================================
+// NASH EQUILIBRIUM (Support Enumeration for 2-player zero-sum / general sum)
+// ============================================================
+function solveNE() {
+  const g = GAMES[currentGame];
+  const r = g.p1.length, c = g.p2.length;
+
+  // For zero-sum: use minimax via replicator dynamics approximation
+  // For small games, support enumeration
+  if (!g.generalSum) {
+    return solveZeroSum(g.A, r, c);
+  } else {
+    return solveGeneralSum(g.A, g.B, r, c);
+  }
+}
+
+function solveZeroSum(A, r, c) {
+  // Try to find NE by support enumeration (exact for small games)
+  // Try all pairs of support subsets
+  for (let supportR = 1; supportR <= r; supportR++) {
+    for (let supportC = 1; supportC <= c; supportC++) {
+      const rSubs = combinations(range(r), supportR);
+      const cSubs = combinations(range(c), supportC);
+      for (const S1 of rSubs) {
+        for (const S2 of cSubs) {
+          const result = trySupport(A, S1, S2, r, c);
+          if (result) return result;
+        }
+      }
+    }
+  }
+  // Fallback: replicator dynamics
+  return replicatorNE(A, r, c);
+}
+
+function trySupport(A, S1, S2, r, c) {
+  // P1 mixes over S1, P2 mixes over S2
+  // For zero-sum: find x (over S1), y (over S2) such that
+  // A_S2 x = v * 1 (P2 indifferent over S2)
+  // A_S1^T y = v * 1 (P1 indifferent over S1)
+
+  // Solve: find y >= 0 with sum=1 on S2 such that for all i in S1: sum_j A[i][j]*y[j] is equal
+  const nc = S2.length;
+  // Build system: A[S1[0]][S2[j]] * y[j] = A[S1[k]][S2[j]] * y[j] for k > 0
+  // Plus sum y[j] = 1
+  if (nc === 1) {
+    // P2 must put all weight on S2[0]
+    const y = new Array(c).fill(0);
+    y[S2[0]] = 1.0;
+    // Check P1: all rows in S1 must tie
+    const v = A[S1[0]][S2[0]];
+    for (const i of S1) if (Math.abs(A[i][S2[0]] - v) > 1e-9) return null;
+    // Check outside S1: P1 should not prefer deviating
+    const x = new Array(r).fill(0);
+    x[S1[0]] = 1.0;
+    for (let i = 0; i < r; i++) if (!S1.includes(i) && A[i][S2[0]] > v + 1e-9) return null;
+    // Check outside S2: P2 should not prefer deviating (zero-sum: P2 value = -v)
+    const v2 = -v;
+    for (let j = 0; j < c; j++) {
+      if (!S2.includes(j)) {
+        const eu2 = S1.reduce((s, i) => s + (-A[i][j]) * x[i], 0);
+        if (eu2 > v2 + 1e-9) return null;
+      }
+    }
+    return { x, y };
+  }
+
+  // Solve linear system for y
+  const mat = [];
+  for (let k = 1; k < S1.length; k++) {
+    const row = S2.map(j => A[S1[0]][j] - A[S1[k]][j]);
+    mat.push([...row, 0]);
+  }
+  mat.push([...S2.map(() => 1), 1]);
+  const ySol = gaussSolve(mat, nc);
+  if (!ySol) return null;
+  if (ySol.some(v => v < -1e-9)) return null;
+  const sumY = ySol.reduce((a, b) => a + b, 0);
+  if (Math.abs(sumY - 1) > 1e-6) return null;
+
+  // Solve for x
+  const mat2 = [];
+  for (let k = 1; k < S2.length; k++) {
+    const row = S1.map(i => A[i][S2[0]] - A[i][S2[k]]);
+    mat2.push([...row, 0]);
+  }
+  mat2.push([...S1.map(() => 1), 1]);
+  const xSol = gaussSolve(mat2, S1.length);
+  if (!xSol) return null;
+  if (xSol.some(v => v < -1e-9)) return null;
+
+  const x = new Array(r).fill(0);
+  S1.forEach((i, k) => { x[i] = xSol[k]; });
+  const y = new Array(c).fill(0);
+  S2.forEach((j, k) => { y[j] = ySol[k]; });
+
+  // Verify: no outside strategy is a profitable deviation
+  const v1 = S2.reduce((s, j) => s + A[S1[0]][j] * y[j], 0);
+  for (let i = 0; i < r; i++) {
+    if (!S1.includes(i)) {
+      const eu = S2.reduce((s, j) => s + A[i][j] * y[j], 0);
+      if (eu > v1 + 1e-8) return null;
+    }
+  }
+  const v2 = S1.reduce((s, i) => s + (-A[i][S2[0]]) * x[i], 0);
+  for (let j = 0; j < c; j++) {
+    if (!S2.includes(j)) {
+      const eu = S1.reduce((s, i) => s + (-A[i][j]) * x[i], 0);
+      if (eu > v2 + 1e-8) return null;
+    }
+  }
+  return { x, y };
+}
+
+function gaussSolve(augmented, n) {
+  const m = augmented.map(r => [...r]);
+  for (let col = 0; col < n; col++) {
+    let pivot = -1;
+    for (let row = col; row < m.length; row++) {
+      if (Math.abs(m[row][col]) > 1e-12) { pivot = row; break; }
+    }
+    if (pivot === -1) return null;
+    [m[col], m[pivot]] = [m[pivot], m[col]];
+    const scale = m[col][col];
+    m[col] = m[col].map(v => v / scale);
+    for (let row = 0; row < m.length; row++) {
+      if (row !== col && Math.abs(m[row][col]) > 1e-12) {
+        const f = m[row][col];
+        m[row] = m[row].map((v, k) => v - f * m[col][k]);
+      }
+    }
+  }
+  if (m.length < n) return null;
+  return m.slice(0, n).map(row => row[n]);
+}
+
+function replicatorNE(A, r, c) {
+  let x = Array(r).fill(1/r), y = Array(c).fill(1/c);
+  const lr = 0.01;
+  for (let iter = 0; iter < 5000; iter++) {
+    const Ay = x.map((_, i) => y.reduce((s, yj, j) => s + A[i][j] * yj, 0));
+    const xAy = x.reduce((s, xi, i) => s + xi * Ay[i], 0);
+    x = x.map((xi, i) => Math.max(1e-6, xi * (1 + lr * (Ay[i] - xAy))));
+    const sx = x.reduce((a, b) => a + b, 0); x = x.map(v => v / sx);
+
+    const ATx = y.map((_, j) => x.reduce((s, xi, i) => s - xi * A[i][j], 0));
+    const yATx = y.reduce((s, yj, j) => s + yj * ATx[j], 0);
+    y = y.map((yj, j) => Math.max(1e-6, yj * (1 + lr * (ATx[j] - yATx))));
+    const sy = y.reduce((a, b) => a + b, 0); y = y.map(v => v / sy);
+  }
+  return { x, y };
+}
+
+function solveGeneralSum(A, B, r, c) {
+  // For PD: find dominant strategy NE
+  // Simple: for each row, check if it dominates all others
+  // Use support enumeration
+  for (let supportR = 1; supportR <= r; supportR++) {
+    for (let supportC = 1; supportC <= c; supportC++) {
+      const rSubs = combinations(range(r), supportR);
+      const cSubs = combinations(range(c), supportC);
+      for (const S1 of rSubs) {
+        for (const S2 of cSubs) {
+          const result = tryGeneralSupport(A, B, S1, S2, r, c);
+          if (result) return result;
+        }
+      }
+    }
+  }
+  return replicatorNEGeneral(A, B, r, c);
+}
+
+function tryGeneralSupport(A, B, S1, S2, r, c) {
+  // P2 mixes over S2 to make P1 indifferent over S1
+  // P1 mixes over S1 to make P2 indifferent over S2
+  const mat2 = [];
+  for (let k = 1; k < S2.length; k++) {
+    const row = S1.map(i => B[i][S2[0]] - B[i][S2[k]]);
+    mat2.push([...row, 0]);
+  }
+  mat2.push([...S1.map(() => 1), 1]);
+  const xSol = S1.length === 1 ? [1.0] : gaussSolve(mat2, S1.length);
+  if (!xSol || xSol.some(v => v < -1e-9)) return null;
+
+  const mat = [];
+  for (let k = 1; k < S1.length; k++) {
+    const row = S2.map(j => A[S1[0]][j] - A[S1[k]][j]);
+    mat.push([...row, 0]);
+  }
+  mat.push([...S2.map(() => 1), 1]);
+  const ySol = S2.length === 1 ? [1.0] : gaussSolve(mat, S2.length);
+  if (!ySol || ySol.some(v => v < -1e-9)) return null;
+
+  const x = new Array(r).fill(0); S1.forEach((i, k) => { x[i] = xSol[k]; });
+  const y = new Array(c).fill(0); S2.forEach((j, k) => { y[j] = ySol[k]; });
+
+  // Verify no profitable deviations
+  const v1 = S2.reduce((s, j) => s + A[S1[0]][j] * y[j], 0);
+  for (let i = 0; i < r; i++) {
+    if (!S1.includes(i)) {
+      const eu = S2.reduce((s, j) => s + A[i][j] * y[j], 0);
+      if (eu > v1 + 1e-8) return null;
+    }
+  }
+  const v2 = S1.reduce((s, i) => s + B[i][S2[0]] * x[i], 0);
+  for (let j = 0; j < c; j++) {
+    if (!S2.includes(j)) {
+      const eu = S1.reduce((s, i) => s + B[i][j] * x[i], 0);
+      if (eu > v2 + 1e-8) return null;
+    }
+  }
+  return { x, y };
+}
+
+function replicatorNEGeneral(A, B, r, c) {
+  let x = Array(r).fill(1/r), y = Array(c).fill(1/c);
+  const lr = 0.01;
+  for (let iter = 0; iter < 5000; iter++) {
+    const Ay = x.map((_, i) => y.reduce((s, yj, j) => s + A[i][j] * yj, 0));
+    const xAy = x.reduce((s, xi, i) => s + xi * Ay[i], 0);
+    x = x.map((xi, i) => Math.max(1e-6, xi * (1 + lr * (Ay[i] - xAy))));
+    const sx = x.reduce((a, b) => a + b, 0); x = x.map(v => v / sx);
+
+    const Bx = y.map((_, j) => x.reduce((s, xi, i) => s + xi * B[i][j], 0));
+    const yBx = y.reduce((s, yj, j) => s + yj * Bx[j], 0);
+    y = y.map((yj, j) => Math.max(1e-6, yj * (1 + lr * (Bx[j] - yBx))));
+    const sy = y.reduce((a, b) => a + b, 0); y = y.map(v => v / sy);
+  }
+  return { x, y };
+}
+
+function range(n) { return [...Array(n).keys()]; }
+function combinations(arr, k) {
+  if (k === 0) return [[]];
+  if (arr.length === 0) return [];
+  const [first, ...rest] = arr;
+  return [
+    ...combinations(rest, k - 1).map(c => [first, ...c]),
+    ...combinations(rest, k)
+  ];
+}
+
+function showNE() {
+  clearHighlights();
+  const ne = solveNE();
+  neProfile = ne;
+  const g = GAMES[currentGame];
+
+  // Update sliders to NE values
+  ne.x.forEach((v, i) => {
+    p1Mix[i] = v;
+    const el = document.getElementById(`mix-val-1-${i}`);
+    const sl = document.querySelectorAll('#p1-sliders input')[i];
+    if (el) el.textContent = (v * 100).toFixed(0) + '%';
+    if (sl) sl.value = Math.round(v * 100);
+  });
+  ne.y.forEach((v, j) => {
+    p2Mix[j] = v;
+    const el = document.getElementById(`mix-val-2-${j}`);
+    const sl = document.querySelectorAll('#p2-sliders input')[j];
+    if (el) el.textContent = (v * 100).toFixed(0) + '%';
+    if (sl) sl.value = Math.round(v * 100);
+  });
+  updateEU();
+
+  // Highlight NE cells (in support)
+  const threshold = 0.05;
+  const r = g.p1.length, c = g.p2.length;
+  for (let i = 0; i < r; i++) {
+    for (let j = 0; j < c; j++) {
+      if (ne.x[i] > threshold && ne.y[j] > threshold) {
+        const cell = document.getElementById(`cell-${i}-${j}`);
+        cell.classList.add('nash');
+        cell.style.animation = 'pulse 0.5s ease';
+      }
+    }
+  }
+
+  // Compute NashConv
+  let nashConv = 0;
+  const eu1 = g.p1.reduce((s, _, i) => s + ne.x[i] * g.p2.reduce((s2, _, j) => s2 + ne.y[j] * g.A[i][j], 0), 0);
+  for (let i = 0; i < r; i++) {
+    const eu = g.p2.reduce((s, _, j) => s + ne.y[j] * g.A[i][j], 0);
+    nashConv += Math.max(0, eu - eu1);
+  }
+
+  const support1 = ne.x.map((v, i) => v > threshold ? g.p1[i] : null).filter(Boolean);
+  const support2 = ne.y.map((v, j) => v > threshold ? g.p2[j] : null).filter(Boolean);
+  const mix1 = ne.x.filter(v => v > threshold).map(v => (v * 100).toFixed(0) + '%').join(', ');
+  const mix2 = ne.y.filter(v => v > threshold).map(v => (v * 100).toFixed(0) + '%').join(', ');
+
+  document.getElementById('ne-info').innerHTML =
+    `<span class="highlight">Nash Equilibrium Found</span><br><br>` +
+    `<span style="color:#ff6b6b">Pursuer mixes:</span> [${support1.join(', ')}] = [${mix1}]<br>` +
+    `<span style="color:#74b9ff">Evader mixes:</span> [${support2.join(', ')}] = [${mix2}]<br><br>` +
+    `NashConv (exploitability): <span class="highlight">${nashConv.toFixed(4)}</span>` +
+    (nashConv < 0.01 ? ' ✓ Exact NE' : ' (approx.)');
+}
+
+function clearHighlights() {
+  showingBR = false;
+  showingNE = false;
+  document.querySelectorAll('#payoff-table td').forEach(cell => {
+    cell.style.borderTop = '';
+    cell.style.borderBottom = '';
+    cell.style.borderLeft = '';
+    cell.style.borderRight = '';
+    cell.classList.remove('nash', 'highlighted', 'br-row', 'br-col');
+  });
+}
+
+// Initialize
+setGame('rps');
+</script>
+
+<style>
+@keyframes pulse {
+  0% { box-shadow: 0 0 0 0 #55efc466; }
+  50% { box-shadow: 0 0 20px 10px #55efc444; }
+  100% { box-shadow: 0 0 0 0 #55efc400; }
+}
+</style>
+</body>
+</html>

@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Deep Cognitive Hierarchies (DCH)</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #ffffff; color: #333333; font-family: 'Segoe UI', sans-serif; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+h2 { text-align: center; padding: 9px; font-size: 1.05em; color: #333333; background: #f5f5f5; flex-shrink: 0; border-bottom: 2px solid #ddd; }
+
+.main { display: flex; flex: 1; gap: 10px; padding: 10px; overflow: hidden; }
+.col { display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+.col-a { flex: 1.4; }
+.col-b { flex: 1; }
+.col-c { flex: 0.9; }
+
+.card { background: #ffffff; border-radius: 8px; padding: 12px; border: 1px solid #ddd; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+.card h3 { color: #333333; margin-bottom: 8px; font-size: 0.82em; text-transform: uppercase; letter-spacing: 1px; }
+
+/* Hierarchy grid */
+#hierarchy-canvas { display: block; background: #f8f8f8; border-radius: 6px; border: 1px solid #ddd; }
+
+/* Grid mini */
+#dch-grid-canvas { display: block; background: #f8f8f8; border-radius: 6px; border: 1px solid #ddd; }
+
+button { padding: 7px 13px; background: #f0f0f0; color: #333; border: 1px solid #ddd; border-radius: 4px; cursor: pointer; font-size: 0.8em; transition: all 0.2s; }
+button:hover { background: #e94560; color: white; border-color: #e94560; }
+button:disabled { opacity: 0.4; cursor: not-allowed; }
+.ctrl { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* Progress bars for each level */
+.level-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; color: #333; }
+.level-label { width: 50px; font-size: 0.78em; }
+.level-prog { flex: 1; background: #e0e0e0; border-radius: 2px; height: 14px; overflow: hidden; position: relative; }
+.level-fill { height: 100%; border-radius: 2px; transition: width 0.2s; }
+.level-val { width: 50px; text-align: right; font-size: 0.75em; color: #0984e3; }
+
+/* Space complexity */
+.complexity-table { width: 100%; font-size: 0.78em; border-collapse: collapse; margin-top: 6px; }
+.complexity-table th { background: #f0f0f0; padding: 5px 8px; text-align: left; color: #333; border: 1px solid #ddd; }
+.complexity-table td { padding: 4px 8px; border-bottom: 1px solid #ddd; color: #333; }
+.complexity-table td:last-child { color: #f57c00; }
+
+.info-box { background: #f5f5f5; border-left: 3px solid #0984e3; padding: 10px; border-radius: 0 4px 4px 0; font-size: 0.8em; line-height: 1.7; color: #333; }
+.highlight { color: #2d8f2d; font-weight: bold; }
+.warn { color: #f57c00; }
+
+/* Node status colors */
+.status-untrained { color: #999; }
+.status-training { color: #f57c00; }
+.status-done { color: #2d8f2d; }
+</style>
+</head>
+<body>
+<h2>Deep Cognitive Hierarchies (DCH)</h2>
+
+<div class="main">
+  <!-- Col A: Hierarchy visualization + game grid -->
+  <div class="col col-a">
+    <div class="card">
+      <h3>DCH Architecture: N Players × (K+1) Levels</h3>
+      <canvas id="hierarchy-canvas" width="440" height="200"></canvas>
+      <div style="margin-top:6px;font-size:0.73em;color:#888">
+        Click a level node to see what that agent plays. Size = meta-strategy weight at that level.
+      </div>
+    </div>
+
+    <div class="card" style="flex:1">
+      <h3>Pursuit Grid — Level Being Demoed</h3>
+      <div style="display:flex;gap:10px;align-items:flex-start">
+        <canvas id="dch-grid-canvas" width="200" height="200"></canvas>
+        <div style="flex:1">
+          <div style="font-size:0.78em;color:#aaa;line-height:1.9">
+            <div id="demo-level-info">Select a level to demo.</div>
+          </div>
+          <div style="margin-top:8px">
+            <div class="level-row" id="catch-rate-row" style="display:none">
+              <div class="level-label" style="width:80px;font-size:0.78em">Catch rate:</div>
+              <div class="level-prog" style="flex:1">
+                <div class="level-fill" id="catch-bar" style="background:#e94560;width:0%"></div>
+              </div>
+              <div class="level-val" id="catch-val">0%</div>
+            </div>
+          </div>
+          <div id="level-select-btns" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:5px"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Col B: Training progress + comparison -->
+  <div class="col col-b">
+    <div class="card" style="flex:0 0 auto">
+      <h3>Controls</h3>
+      <div class="ctrl">
+        <button id="btn-train-level" onclick="trainNextLevel()">Train Next Level ▶</button>
+        <button onclick="resetDCH()">Reset</button>
+        <button onclick="autoTrainDCH()">Auto ⟳</button>
+      </div>
+      <div style="margin-top:6px;font-size:0.75em;color:#888" id="dch-status">
+        Level 0 = random. Click "Train Next Level" to train Level 1.
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Training Progress per Level</h3>
+      <div id="level-progress"></div>
+    </div>
+
+    <div class="card">
+      <h3>Performance vs Lower Levels</h3>
+      <canvas id="perf-canvas" width="240" height="130"></canvas>
+      <div style="font-size:0.73em;color:#888;margin-top:3px">Each bar = catch rate of level k vs level 0 (random evader).</div>
+    </div>
+
+    <div class="card">
+      <h3>Space Complexity</h3>
+      <table class="complexity-table">
+        <thead><tr><th>Algorithm</th><th>K=4, n=2</th></tr></thead>
+        <tbody>
+          <tr><td>PSRO (full tensor)</td><td>K^n = 4² = <span style="color:#ff7675">16</span></td></tr>
+          <tr><td>DCH (per-level)</td><td>O(n·K²) = <span style="color:#55efc4">32</span> per player</td></tr>
+          <tr><td>PSRO (K=10, n=4)</td><td>10⁴ = <span style="color:#ff7675">10,000</span></td></tr>
+          <tr><td>DCH (K=10, n=4)</td><td>O(4·10²) = <span style="color:#55efc4">400</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Col C: Explanation -->
+  <div class="col col-c">
+    <div class="card">
+      <h3>How DCH Works</h3>
+      <div class="info-box" style="font-size:0.76em">
+        <span style="color:#888">Level 0:</span> Uniform random policy. Always available.<br><br>
+        <span style="color:#fdcb6e">Level k:</span> Each of the n players trains one oracle policy π_{i,k} against a <em>mixture of all lower-level policies</em> (levels 0 to k-1).<br><br>
+        All levels train <span class="warn">in parallel</span> — level k uses slightly out-of-date copies of lower-level policies (read from shared storage periodically).<br><br>
+        <span class="highlight">Key difference from PSRO:</span> No single centralized payoff tensor. Each process only needs policies ≤ its own level.
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Cognitive Hierarchy Intuition</h3>
+      <div class="info-box" style="font-size:0.76em">
+        <strong>Level 0:</strong> "I'll just move randomly."<br>
+        <strong>Level 1:</strong> "My opponent is random — I'll best-respond."<br>
+        <strong>Level 2:</strong> "My opponent best-responds to random — I'll exploit that."<br>
+        <strong>Level k:</strong> "I reason k steps ahead of the baseline."<br><br>
+        <span class="warn">Unlike behavioral game theory</span>, DCH uses this to create <em>robust policies</em>, not to predict human play.
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>DCH vs PSRO</h3>
+      <div class="info-box" style="font-size:0.76em">
+        <table style="width:100%;font-size:0.9em;border-collapse:collapse">
+          <tr style="color:#a0c4ff"><th style="text-align:left;padding:2px">Feature</th><th>PSRO</th><th>DCH</th></tr>
+          <tr><td style="padding:2px">Execution</td><td>Sequential</td><td style="color:#55efc4">Parallel</td></tr>
+          <tr><td style="padding:2px">Payoff tensor</td><td style="color:#ff7675">K^n</td><td style="color:#55efc4">O(n²K²)</td></tr>
+          <tr><td style="padding:2px">Meta-solver</td><td>Centralized</td><td style="color:#55efc4">Decoupled</td></tr>
+          <tr><td style="padding:2px">Convergence</td><td>Exact</td><td>Approx.</td></tr>
+          <tr><td style="padding:2px">Scalability</td><td>Limited</td><td style="color:#55efc4">High</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <div class="card" style="flex:1">
+      <h3>Paper Result (Leduc Poker)</h3>
+      <div class="info-box" style="font-size:0.76em">
+        DCH achieves lower exploitability than NFSP at comparable training time, especially in early training.<br><br>
+        At level 10, DCH reduces JPC R₋ by 28–57% over InRL depending on map.<br><br>
+        <span class="highlight">More levels → more robust policies, with diminishing returns after ~5 levels.</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// GRID SIMULATION
+// ============================================================
+const GRID = 5;
+const ACTS5 = [[-1,0],[1,0],[0,-1],[0,1],[0,0]];
+
+function clip(v) { return Math.max(0, Math.min(GRID-1, v)); }
+function stateIdx(pr,pc,er,ec) { return pr*GRID*GRID*GRID + pc*GRID*GRID + er*GRID + ec; }
+const NS = GRID*GRID*GRID*GRID;
+
+function uniformPol() {
+  const p = [];
+  for (let s = 0; s < NS; s++) p.push([0.2,0.2,0.2,0.2,0.2]);
+  return p;
+}
+
+function samplePol(pol, s) {
+  let r = Math.random();
+  for (let a = 0; a < 5; a++) { r -= pol[s][a]; if (r <= 0) return a; }
+  return 4;
+}
+
+function trainLevel(role, lowerMix, lowerPolicies, episodes) {
+  const Q = new Float32Array(NS * 5).fill(0);
+  const alpha = 0.15, gamma_q = 0.9, T = 10;
+  let eps = 0.9;
+  for (let ep = 0; ep < episodes; ep++) {
+    eps = Math.max(0.05, eps * 0.997);
+    // Sample opponent from lower-level mixture
+    let oppPol;
+    if (lowerPolicies.length === 0) {
+      oppPol = uniformPol();
+    } else {
+      let r = Math.random();
+      for (let i = 0; i < lowerMix.length; i++) {
+        r -= lowerMix[i];
+        if (r <= 0) { oppPol = lowerPolicies[i]; break; }
+      }
+      if (!oppPol) oppPol = lowerPolicies[lowerPolicies.length-1];
+    }
+
+    let pr=Math.floor(Math.random()*GRID), pc=Math.floor(Math.random()*GRID);
+    let er=Math.floor(Math.random()*GRID), ec=Math.floor(Math.random()*GRID);
+    while (pr===er && pc===ec) { er=Math.floor(Math.random()*GRID); ec=Math.floor(Math.random()*GRID); }
+
+    for (let t = 0; t < T; t++) {
+      const s = stateIdx(pr,pc,er,ec);
+      let myA = Math.random() < eps ? Math.floor(Math.random()*5) :
+        Array.from({length:5}, (_,a) => Q[s*5+a]).reduce((bi,v,a,arr) => v>arr[bi]?a:bi, 0);
+      const oppS = role===1 ? stateIdx(er,ec,pr,pc) : stateIdx(pr,pc,er,ec);
+      const oppA = samplePol(oppPol, oppS);
+      const a1 = role===1 ? myA : oppA;
+      const a2 = role===1 ? oppA : myA;
+      const npr=clip(pr+ACTS5[a1][0]), npc=clip(pc+ACTS5[a1][1]);
+      const ner=clip(er+ACTS5[a2][0]), nec=clip(ec+ACTS5[a2][1]);
+      const caught = npr===ner && npc===nec;
+      const reward = role===1 ? (caught?1:0) : (caught?-1:(t===T-1?0.3:0));
+      const ns2 = stateIdx(npr,npc,ner,nec);
+      let maxQ = 0; if (!caught) for (let a=0;a<5;a++) maxQ=Math.max(maxQ,Q[ns2*5+a]);
+      Q[s*5+myA] += alpha*(reward+gamma_q*(caught?0:maxQ)-Q[s*5+myA]);
+      pr=npr; pc=npc; er=ner; ec=nec;
+      if (caught) break;
+    }
+  }
+  // Softmax policy
+  const pol = [];
+  for (let s = 0; s < NS; s++) {
+    const qs = Array.from(Q.subarray(s*5, s*5+5));
+    const m = Math.max(...qs);
+    const e = qs.map(q => Math.exp((q-m)*2.5));
+    const sum = e.reduce((a,b)=>a+b,0);
+    pol.push(e.map(v=>v/sum));
+  }
+  return pol;
+}
+
+function evalPol(pol1, pol2, episodes) {
+  let caught = 0;
+  const T = 12;
+  for (let ep = 0; ep < episodes; ep++) {
+    let pr=Math.floor(Math.random()*GRID), pc=Math.floor(Math.random()*GRID);
+    let er=Math.floor(Math.random()*GRID), ec=Math.floor(Math.random()*GRID);
+    while (pr===er&&pc===ec) { er=Math.floor(Math.random()*GRID); ec=Math.floor(Math.random()*GRID); }
+    for (let t = 0; t < T; t++) {
+      const a1 = samplePol(pol1, stateIdx(pr,pc,er,ec));
+      const a2 = samplePol(pol2, stateIdx(er,ec,pr,pc));
+      const npr=clip(pr+ACTS5[a1][0]), npc=clip(pc+ACTS5[a1][1]);
+      const ner=clip(er+ACTS5[a2][0]), nec=clip(ec+ACTS5[a2][1]);
+      if (npr===ner&&npc===nec) { caught++; break; }
+      pr=npr; pc=npc; er=ner; ec=nec;
+    }
+  }
+  return caught/episodes;
+}
+
+// ============================================================
+// DCH STATE
+// ============================================================
+const MAX_LEVELS = 4; // 0..3
+let levelPolicies = { 1: [], 2: [] }; // level -> [pursuer_pol, evader_pol]
+let levelPerf = []; // catch rate per level (vs random evader)
+let currentLevel = 0; // highest trained level
+let demoLevel = 0; // level being demoed
+let demoPolPursuer = uniformPol();
+let demoPolEvader = uniformPol();
+
+// Level 0 = random
+levelPolicies[1] = [null, null]; // [pursuer_pol, evader_pol]
+for (let k = 1; k <= MAX_LEVELS; k++) levelPolicies[k] = [null, null];
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+async function trainNextLevel() {
+  if (currentLevel >= MAX_LEVELS) {
+    document.getElementById('dch-status').textContent = `All ${MAX_LEVELS} levels trained!`;
+    return;
+  }
+  document.getElementById('btn-train-level').disabled = true;
+  const k = currentLevel + 1;
+  document.getElementById('dch-status').textContent = `Training Level ${k} agents (vs mixture of levels 0..${k-1})...`;
+
+  // Build lower-level mixture (uniform over trained levels 0..k-1)
+  // For level 0 = random policy
+  const lowerPols1 = [uniformPol()]; // pursuer policies at lower levels
+  const lowerPols2 = [uniformPol()]; // evader policies at lower levels
+  for (let lk = 1; lk < k; lk++) {
+    if (levelPolicies[lk][0]) lowerPols1.push(levelPolicies[lk][0]);
+    if (levelPolicies[lk][1]) lowerPols2.push(levelPolicies[lk][1]);
+  }
+  const mix1 = lowerPols1.map(() => 1/lowerPols1.length);
+  const mix2 = lowerPols2.map(() => 1/lowerPols2.length);
+
+  updateLevelProgress(k, 'training');
+  await sleep(20);
+
+  // Train pursuer at level k (against evader mix)
+  const pol1k = trainLevel(1, mix2, lowerPols2, 800);
+  await sleep(20);
+  // Train evader at level k (against pursuer mix)
+  const pol2k = trainLevel(2, mix1, lowerPols1, 800);
+
+  levelPolicies[k] = [pol1k, pol2k];
+  currentLevel = k;
+
+  // Evaluate level k pursuer vs level 0 evader (random)
+  const perf = evalPol(pol1k, uniformPol(), 60);
+  levelPerf[k] = perf;
+
+  updateLevelProgress(k, 'done');
+  renderHierarchy();
+  renderPerfChart();
+  renderLevelSelectBtns();
+
+  document.getElementById('dch-status').textContent =
+    `Level ${k} trained! Catch rate vs random: ${(perf*100).toFixed(0)}%. Train Level ${k+1}?`;
+  document.getElementById('btn-train-level').disabled = currentLevel >= MAX_LEVELS;
+  if (currentLevel >= MAX_LEVELS) {
+    document.getElementById('btn-train-level').textContent = 'All Levels Done';
+  }
+}
+
+function updateLevelProgress(k, status) {
+  const container = document.getElementById('level-progress');
+  // Rebuild
+  let html = '';
+  for (let lk = 0; lk <= MAX_LEVELS; lk++) {
+    const isDone = lk === 0 || (lk <= currentLevel + (status === 'done' ? 0 : 0));
+    const isTraining = lk === k && status === 'training';
+    const lvlDone = lk === 0 || levelPolicies[lk][0] !== null;
+    const pct = lk === 0 ? 100 : (lvlDone ? 100 : (isTraining ? 50 : 0));
+    const color = lk === 0 ? '#888' : (lvlDone ? '#55efc4' : (isTraining ? '#fdcb6e' : '#0f3460'));
+    const labelColor = lk === 0 ? '#888' : (lvlDone ? '#55efc4' : (isTraining ? '#fdcb6e' : '#888'));
+    html += `<div class="level-row">
+      <div class="level-label" style="color:${labelColor}">Level ${lk}${lk===0?' (rand)':''}</div>
+      <div class="level-prog">
+        <div class="level-fill" style="background:${color};width:${pct}%"></div>
+      </div>
+      <div class="level-val">${lvlDone ? (lk===0?'rand':(levelPerf[lk]!==undefined?(levelPerf[lk]*100).toFixed(0)+'%':'done')) : (isTraining?'...' : '—')}</div>
+    </div>`;
+  }
+  container.innerHTML = html;
+}
+
+// ============================================================
+// HIERARCHY CANVAS
+// ============================================================
+function renderHierarchy() {
+  const canvas = document.getElementById('hierarchy-canvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#0f3460';
+  ctx.fillRect(0, 0, W, H);
+
+  const N = 2; // players
+  const K = MAX_LEVELS + 1; // levels 0..MAX_LEVELS
+  const nodeR = 16;
+  const colW = (W - 40) / K;
+  const rowH = (H - 30) / N;
+
+  // Column headers (levels)
+  ctx.fillStyle = '#a0c4ff';
+  ctx.font = '11px sans-serif';
+  ctx.textAlign = 'center';
+  for (let k = 0; k < K; k++) {
+    ctx.fillText(`L${k}${k===0?'(rand)':''}`, 20 + k*colW + colW/2, 14);
+  }
+
+  // Row headers (players)
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#ff6b6b';
+  ctx.fillText('Pursuer', 2, rowH/2 + 30);
+  ctx.fillStyle = '#74b9ff';
+  ctx.fillText('Evader', 2, rowH + rowH/2 + 30);
+
+  for (let p = 0; p < N; p++) {
+    for (let k = 0; k < K; k++) {
+      const x = 20 + k * colW + colW/2;
+      const y = 30 + p * rowH + rowH/2;
+
+      const trained = k === 0 || (k <= currentLevel && levelPolicies[k][p] !== null);
+      const isDemo = k === demoLevel;
+
+      // Draw arrow from prev level to this one
+      if (k > 0) {
+        ctx.strokeStyle = trained ? '#2d4a6e' : '#1a2a3a';
+        ctx.lineWidth = 1;
+        for (let pk = 0; pk < k; pk++) {
+          const px = 20 + pk * colW + colW/2;
+          ctx.beginPath();
+          ctx.moveTo(px + nodeR, y - (p === 0 ? 5 : -5));
+          ctx.lineTo(x - nodeR, y);
+          ctx.stroke();
+        }
+      }
+
+      // Node
+      ctx.fillStyle = k === 0 ? '#2d3a4a' : (trained ? (p===0 ? '#4a1520' : '#0a2a4a') : '#1a1a2e');
+      ctx.strokeStyle = isDemo ? '#fdcb6e' : (trained ? (p===0 ? '#ff6b6b' : '#74b9ff') : '#2d3a4a');
+      ctx.lineWidth = isDemo ? 3 : 1.5;
+      ctx.beginPath();
+      ctx.arc(x, y, nodeR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Label
+      ctx.fillStyle = trained ? 'white' : '#444';
+      ctx.font = trained ? 'bold 9px sans-serif' : '9px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      if (k === 0) {
+        ctx.fillStyle = '#888';
+        ctx.fillText('rand', x, y);
+      } else if (trained) {
+        ctx.fillText(p===0 ? `P${k}` : `E${k}`, x, y);
+        if (levelPerf[k] !== undefined && p === 0) {
+          ctx.fillStyle = '#55efc4';
+          ctx.font = '7px sans-serif';
+          ctx.fillText(`${(levelPerf[k]*100).toFixed(0)}%`, x, y + nodeR + 7);
+        }
+      } else {
+        ctx.fillText('?', x, y);
+      }
+    }
+  }
+  ctx.textBaseline = 'alphabetic';
+}
+
+// ============================================================
+// PERFORMANCE CHART
+// ============================================================
+function renderPerfChart() {
+  const canvas = document.getElementById('perf-canvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#0f3460';
+  ctx.fillRect(0, 0, W, H);
+
+  const perfs = [0, ...Array.from({length: MAX_LEVELS}, (_,k) => levelPerf[k+1] || 0)];
+  // Level 0 pursuer (random) catch rate
+  const pad = 30;
+  const barW = (W - pad - 10) / (MAX_LEVELS + 1) - 4;
+
+  perfs.forEach((v, k) => {
+    const x = pad + k * (barW + 4);
+    const barH = Math.max(2, v * (H - pad - 10));
+    const y = H - pad - barH;
+
+    const color = k === 0 ? '#888' : `hsl(${120 - (k/(MAX_LEVELS-1))*120}, 70%, 60%)`;
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, barW, barH);
+
+    ctx.fillStyle = '#a0c4ff';
+    ctx.font = '9px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`L${k}`, x + barW/2, H - pad + 10);
+    if (v > 0) {
+      ctx.fillStyle = 'white';
+      ctx.fillText(`${(v*100).toFixed(0)}%`, x + barW/2, y - 3);
+    }
+  });
+
+  ctx.fillStyle = '#888'; ctx.font = '9px sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('Random evader baseline', pad, H-2);
+}
+
+// ============================================================
+// DEMO GRID (shows the selected level playing)
+// ============================================================
+let demoSimState = { pr:0,pc:0,er:4,ec:4,step:0 };
+let demoTimer = null;
+
+function renderLevelSelectBtns() {
+  const container = document.getElementById('level-select-btns');
+  let html = '';
+  for (let k = 0; k <= currentLevel; k++) {
+    html += `<button onclick="setDemoLevel(${k})" style="font-size:0.75em;padding:4px 8px">Demo L${k}</button>`;
+  }
+  container.innerHTML = html;
+}
+
+function setDemoLevel(k) {
+  demoLevel = k;
+  demoPolPursuer = k === 0 ? uniformPol() : (levelPolicies[k][0] || uniformPol());
+  demoPolEvader = uniformPol(); // always vs random evader for fair comparison
+
+  document.getElementById('demo-level-info').innerHTML =
+    k === 0
+      ? `<span style="color:#888">Level 0 — Random pursuer (baseline)</span>`
+      : `<span style="color:#55efc4">Level ${k} pursuer</span> playing against random evader.<br>` +
+        `This agent trained against a mixture of levels 0..${k-1}.`;
+
+  // Evaluate catch rate
+  const cr = k === 0 ? evalPol(uniformPol(), uniformPol(), 50) : evalPol(demoPolPursuer, uniformPol(), 50);
+  document.getElementById('catch-rate-row').style.display = 'flex';
+  document.getElementById('catch-bar').style.width = (cr*100) + '%';
+  document.getElementById('catch-val').textContent = (cr*100).toFixed(0) + '%';
+
+  renderHierarchy();
+  if (!demoTimer) startDemoSim();
+}
+
+function startDemoSim() {
+  if (demoTimer) clearInterval(demoTimer);
+  demoSimState = { pr:Math.floor(Math.random()*GRID), pc:Math.floor(Math.random()*GRID),
+                   er:Math.floor(Math.random()*GRID), ec:Math.floor(Math.random()*GRID), step:0 };
+  while (demoSimState.pr===demoSimState.er && demoSimState.pc===demoSimState.ec)
+    demoSimState.er = Math.floor(Math.random()*GRID);
+  demoTimer = setInterval(demoSimStep, 350);
+}
+
+function demoSimStep() {
+  const { pr, pc, er, ec, step } = demoSimState;
+  if (step >= 14) {
+    demoSimState = { pr:Math.floor(Math.random()*GRID), pc:Math.floor(Math.random()*GRID),
+                     er:Math.floor(Math.random()*GRID), ec:Math.floor(Math.random()*GRID), step:0 };
+    while (demoSimState.pr===demoSimState.er && demoSimState.pc===demoSimState.ec)
+      demoSimState.er = Math.floor(Math.random()*GRID);
+    renderDemoGrid();
+    return;
+  }
+  const a1 = samplePol(demoPolPursuer, stateIdx(pr,pc,er,ec));
+  const a2 = samplePol(demoPolEvader, stateIdx(er,ec,pr,pc));
+  const npr=clip(pr+ACTS5[a1][0]), npc=clip(pc+ACTS5[a1][1]);
+  const ner=clip(er+ACTS5[a2][0]), nec=clip(ec+ACTS5[a2][1]);
+  const caught = npr===ner&&npc===nec;
+  demoSimState = { pr:npr, pc:npc, er:ner, ec:nec, step:step+1 };
+  if (caught) demoSimState.step = 14;
+  renderDemoGrid(caught);
+}
+
+function renderDemoGrid(caught) {
+  const canvas = document.getElementById('dch-grid-canvas');
+  const ctx = canvas.getContext('2d');
+  const W=canvas.width, H=canvas.height;
+  const cs=W/GRID;
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='#0f3460'; ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle='#1a1a2e'; ctx.lineWidth=0.8;
+  for(let i=0;i<=GRID;i++){
+    ctx.beginPath();ctx.moveTo(i*cs,0);ctx.lineTo(i*cs,H);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(0,i*cs);ctx.lineTo(W,i*cs);ctx.stroke();
+  }
+  const { pr,pc,er,ec } = demoSimState;
+  if (caught) {
+    ctx.fillStyle='rgba(255,107,107,0.3)';
+    ctx.fillRect(pc*cs,pr*cs,cs,cs);
+  }
+  // Pursuer
+  ctx.fillStyle=caught?'#fdcb6e':'#e94560';
+  ctx.beginPath();ctx.arc(pc*cs+cs/2,pr*cs+cs/2,cs*0.35,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='white'; ctx.font=`bold ${cs*0.3}px sans-serif`;
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText('P', pc*cs+cs/2, pr*cs+cs/2);
+  // Evader
+  if (!caught) {
+    ctx.fillStyle='#0984e3';
+    ctx.beginPath();ctx.arc(ec*cs+cs/2,er*cs+cs/2,cs*0.35,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='white';
+    ctx.fillText('E', ec*cs+cs/2, er*cs+cs/2);
+  }
+}
+
+function resetDCH() {
+  if (demoTimer) { clearInterval(demoTimer); demoTimer = null; }
+  if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+  for (let k = 1; k <= MAX_LEVELS; k++) levelPolicies[k] = [null, null];
+  currentLevel = 0; demoLevel = 0; levelPerf = [];
+  demoPolPursuer = uniformPol(); demoPolEvader = uniformPol();
+  document.getElementById('btn-train-level').disabled = false;
+  document.getElementById('btn-train-level').textContent = 'Train Next Level ▶';
+  document.getElementById('dch-status').textContent = 'Level 0 = random. Click "Train Next Level" to train Level 1.';
+  document.getElementById('demo-level-info').innerHTML = 'Select a level to demo.';
+  document.getElementById('catch-rate-row').style.display = 'none';
+  document.getElementById('level-select-btns').innerHTML = '<button onclick="setDemoLevel(0)" style="font-size:0.75em;padding:4px 8px">Demo L0</button>';
+  updateLevelProgress(0, 'none');
+  renderHierarchy();
+  renderPerfChart();
+  renderDemoGrid(false);
+}
+
+let autoTimer = null;
+function autoTrainDCH() {
+  if (autoTimer) { clearInterval(autoTimer); autoTimer = null; return; }
+  const go = async () => {
+    if (currentLevel >= MAX_LEVELS) { clearInterval(autoTimer); autoTimer = null; return; }
+    await trainNextLevel();
+  };
+  autoTimer = setInterval(go, 3000);
+}
+
+// Initialize
+updateLevelProgress(0, 'none');
+renderHierarchy();
+renderPerfChart();
+renderDemoGrid(false);
+renderLevelSelectBtns();
+document.getElementById('level-select-btns').innerHTML =
+  '<button onclick="setDemoLevel(0)" style="font-size:0.75em;padding:4px 8px">Demo L0</button>';
+setDemoLevel(0);
+</script>
+</body>
+</html>

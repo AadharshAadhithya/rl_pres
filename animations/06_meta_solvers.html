@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Meta-Strategy Solvers</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #ffffff; color: #333333; font-family: 'Segoe UI', sans-serif; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+h2 { text-align: center; padding: 9px; font-size: 1.05em; color: #333333; background: #f5f5f5; flex-shrink: 0; border-bottom: 2px solid #ddd; }
+
+.main { display: flex; flex: 1; gap: 10px; padding: 10px; overflow: hidden; }
+.col { display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+.col-a { flex: 0.7; }
+.col-b { flex: 1; }
+.col-c { flex: 1; }
+.col-d { flex: 1; }
+
+.card { background: #ffffff; border-radius: 8px; padding: 12px; border: 1px solid #ddd; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+.card h3 { color: #333333; margin-bottom: 8px; font-size: 0.82em; text-transform: uppercase; letter-spacing: 1px; }
+
+canvas { display: block; background: #f8f8f8; border: 1px solid #ddd; border-radius: 4px; }
+
+button { padding: 7px 13px; background: #f0f0f0; color: #333; border: 1px solid #ddd; border-radius: 4px; cursor: pointer; font-size: 0.8em; transition: all 0.2s; }
+button:hover { background: #e94560; color: white; border-color: #e94560; }
+.ctrl { display: flex; gap: 6px; flex-wrap: wrap; }
+
+input[type=range] { accent-color: #0984e3; width: 100%; }
+.slider-row { display: flex; align-items: center; gap: 8px; font-size: 0.8em; margin: 4px 0; color: #333; }
+.slider-row label { width: 80px; }
+.slider-row .val { width: 32px; text-align: right; color: #2d8f2d; }
+
+.info-box { background: #f5f5f5; border-left: 3px solid #0984e3; padding: 10px; border-radius: 0 4px 4px 0; font-size: 0.8em; line-height: 1.7; color: #333; }
+.highlight { color: #2d8f2d; font-weight: bold; }
+.warn { color: #f57c00; }
+
+.exploit-label { font-size: 0.75em; color: #666; margin-top: 4px; }
+.solver-name { font-size: 0.9em; font-weight: bold; text-align: center; margin-bottom: 4px; color: #333; }
+</style>
+</head>
+<body>
+<h2>Meta-Strategy Solvers — Simplex Visualization</h2>
+
+<div class="main">
+  <!-- Shared controls column -->
+  <div class="col col-a" style="flex:0.7">
+    <div class="card">
+      <h3>Shared Empirical Game</h3>
+      <div style="font-size:0.8em;color:#aaa;line-height:1.8;margin-bottom:8px">
+        3-strategy version of pursuit game.<br>
+        Payoff matrix U^Π (Pursuer's view):
+      </div>
+      <canvas id="payoff-canvas" width="180" height="140"></canvas>
+    </div>
+
+    <div class="card">
+      <h3>Parameters</h3>
+      <div class="slider-row">
+        <label>γ (explore)</label>
+        <input type="range" min="0" max="80" value="40" id="gamma-slider" oninput="updateGamma(this.value)">
+        <span class="val" id="gamma-val">0.40</span>
+      </div>
+      <div class="slider-row">
+        <label>Speed</label>
+        <input type="range" min="50" max="500" value="200" id="speed-slider">
+        <span class="val">—</span>
+      </div>
+      <div class="ctrl" style="margin-top:8px">
+        <button onclick="startAll()">Run All ▶</button>
+        <button onclick="stepAll()">Step</button>
+        <button onclick="resetAll()">Reset</button>
+      </div>
+      <div style="margin-top:8px;font-size:0.75em;color:#888" id="iter-display">Iteration: 0</div>
+    </div>
+
+    <div class="card" style="flex:1">
+      <h3>NashConv Comparison</h3>
+      <canvas id="nashconv-canvas" width="180" height="130"></canvas>
+      <div class="exploit-label">Lower = closer to Nash Equilibrium</div>
+    </div>
+
+    <div class="card">
+      <h3>Key Insight</h3>
+      <div class="info-box" style="font-size:0.76em">
+        <span class="warn">γ > 0</span> prevents strategy collapse — the solver keeps mixing across all policies, not just the best one.<br><br>
+        <span class="highlight">PRD</span> finds a good trade-off: converges toward NE while maintaining exploration.<br><br>
+        In PSRO, the meta-solver determines which policies to train oracles against next.
+      </div>
+    </div>
+  </div>
+
+  <!-- RM column -->
+  <div class="col col-b">
+    <div class="card" style="flex:0 0 auto">
+      <div class="solver-name" style="color:#ff6b6b">Regret Matching (RM)</div>
+      <div style="font-size:0.72em;color:#aaa;text-align:center">σ ∝ max(0, cumulative regret)</div>
+    </div>
+    <div class="card" style="flex:0 0 auto">
+      <canvas id="simplex-rm" width="220" height="200"></canvas>
+    </div>
+    <div class="card">
+      <h3>Current Strategy</h3>
+      <div id="strat-rm"></div>
+      <div style="margin-top:6px;font-size:0.78em">
+        NashConv: <span id="nc-rm" style="color:#ff6b6b">—</span>
+      </div>
+    </div>
+    <div class="card" style="flex:1">
+      <div class="info-box" style="font-size:0.76em">
+        Accumulates regret for each unexplored policy. Plays proportionally to positive regret.<br><br>
+        Converges to <em>correlated</em> equilibrium. In self-play, approximates NE for zero-sum games.
+      </div>
+    </div>
+  </div>
+
+  <!-- Hedge column -->
+  <div class="col col-c">
+    <div class="card" style="flex:0 0 auto">
+      <div class="solver-name" style="color:#fdcb6e">Hedge (Mult. Weights)</div>
+      <div style="font-size:0.72em;color:#aaa;text-align:center">σ ← σ · exp(η · utility)</div>
+    </div>
+    <div class="card" style="flex:0 0 auto">
+      <canvas id="simplex-hedge" width="220" height="200"></canvas>
+    </div>
+    <div class="card">
+      <h3>Current Strategy</h3>
+      <div id="strat-hedge"></div>
+      <div style="margin-top:6px;font-size:0.78em">
+        NashConv: <span id="nc-hedge" style="color:#fdcb6e">—</span>
+      </div>
+    </div>
+    <div class="card" style="flex:1">
+      <div class="info-box" style="font-size:0.76em">
+        Multiplicative weight update: exponentially upweight policies that perform well.<br><br>
+        Converges to NE in zero-sum games. Fast but can be sensitive to η (learning rate).
+      </div>
+    </div>
+  </div>
+
+  <!-- PRD column -->
+  <div class="col col-d">
+    <div class="card" style="flex:0 0 auto">
+      <div class="solver-name" style="color:#a0c4ff">Projected Replicator Dynamics (PRD)</div>
+      <div style="font-size:0.72em;color:#aaa;text-align:center">dx/dt = x[(Ay)−x·Ay], projected to γ-simplex</div>
+    </div>
+    <div class="card" style="flex:0 0 auto">
+      <canvas id="simplex-prd" width="220" height="200"></canvas>
+    </div>
+    <div class="card">
+      <h3>Current Strategy</h3>
+      <div id="strat-prd"></div>
+      <div style="margin-top:6px;font-size:0.78em">
+        NashConv: <span id="nc-prd" style="color:#a0c4ff">—</span>
+      </div>
+    </div>
+    <div class="card" style="flex:1">
+      <div class="info-box" style="font-size:0.76em">
+        Continuous replicator dynamics projected onto the <span class="warn">γ-exploratory simplex</span>. Each policy kept at ≥ γ/(K+1) weight.<br><br>
+        <span class="highlight">Recommended in the paper.</span> Balances NE convergence with exploration to avoid strategy collapse.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PRD row at bottom — not enough columns, merge into separate layout -->
+<script>
+// ============================================================
+// GAME: 3-strategy pursuit (reduced for clarity)
+// Actions: Chase (Ch), Predict (Pr), Retreat (Rt)
+// ============================================================
+const STRATS = ['Chase', 'Predict', 'Retreat'];
+const K = 3; // number of strategies
+
+// Empirical payoff matrix (Pursuer's view, Evader = -Pursuer)
+// Designed so there's a non-trivial mixed NE
+const A = [
+  // Pursuer \ Evader:  Chase  Predict  Retreat
+  /* Chase   */        [ 0.2,  -0.4,    0.6],
+  /* Predict */        [ 0.5,   0.1,   -0.3],
+  /* Retreat */        [-0.4,   0.3,    0.1]
+];
+
+// ============================================================
+// SOLVERS
+// ============================================================
+// --- Regret Matching ---
+function createRM() {
+  return { cumRegret1: [0,0,0], cumRegret2: [0,0,0], sigma1: [1/3,1/3,1/3], sigma2: [1/3,1/3,1/3], history: [[1/3,1/3,1/3]], t: 0 };
+}
+
+function stepRM(state) {
+  const { sigma1, sigma2, cumRegret1, cumRegret2 } = state;
+  // Compute current utility for P1
+  const eu = sigma1.reduce((s,x,i) => s + x * sigma2.reduce((s2,y,j) => s2 + y * A[i][j], 0), 0);
+  // Regret for each action
+  for (let i = 0; i < K; i++) {
+    const eu_i = sigma2.reduce((s, y, j) => s + y * A[i][j], 0);
+    cumRegret1[i] += eu_i - eu;
+  }
+  // Update sigma1 via regret matching
+  const posReg1 = cumRegret1.map(r => Math.max(0, r));
+  const sum1 = posReg1.reduce((a,b)=>a+b, 0);
+  state.sigma1 = sum1 > 0 ? posReg1.map(r => r/sum1) : [1/3,1/3,1/3];
+
+  // P2 regret matching (minimizer — negate A)
+  const eu2 = sigma2.reduce((s,y,j) => s + y * sigma1.reduce((s2,x,i) => s2 + x * (-A[i][j]), 0), 0);
+  for (let j = 0; j < K; j++) {
+    const eu_j = sigma1.reduce((s, x, i) => s + x * (-A[i][j]), 0);
+    cumRegret2[j] += eu_j - eu2;
+  }
+  const posReg2 = cumRegret2.map(r => Math.max(0, r));
+  const sum2 = posReg2.reduce((a,b)=>a+b,0);
+  state.sigma2 = sum2 > 0 ? posReg2.map(r => r/sum2) : [1/3,1/3,1/3];
+
+  state.history.push([...state.sigma1]);
+  state.t++;
+  return state;
+}
+
+// --- Hedge ---
+function createHedge() {
+  return { sigma1: [1/3,1/3,1/3], sigma2: [1/3,1/3,1/3], history: [[1/3,1/3,1/3]], t: 0 };
+}
+
+function stepHedge(state, eta) {
+  const { sigma1, sigma2 } = state;
+  // P1 update
+  const newS1 = sigma1.map((x, i) => {
+    const eu_i = sigma2.reduce((s, y, j) => s + y * A[i][j], 0);
+    return x * Math.exp(eta * eu_i);
+  });
+  const sum1 = newS1.reduce((a,b)=>a+b,0);
+  state.sigma1 = newS1.map(v => v/sum1);
+
+  // P2 update (minimizer)
+  const newS2 = sigma2.map((y, j) => {
+    const eu_j = sigma1.reduce((s, x, i) => s + x * (-A[i][j]), 0);
+    return y * Math.exp(eta * eu_j);
+  });
+  const sum2 = newS2.reduce((a,b)=>a+b,0);
+  state.sigma2 = newS2.map(v => v/sum2);
+
+  state.history.push([...state.sigma1]);
+  state.t++;
+  return state;
+}
+
+// --- PRD ---
+function createPRD() {
+  return { sigma1: [1/3,1/3,1/3], sigma2: [1/3,1/3,1/3], history: [[1/3,1/3,1/3]], t: 0 };
+}
+
+function projectGamma(sigma, gamma) {
+  const minP = gamma / (K + 1);
+  const projected = sigma.map(x => Math.max(minP, x));
+  const sum = projected.reduce((a,b)=>a+b,0);
+  return projected.map(v => v/sum);
+}
+
+function stepPRD(state, gamma, dt) {
+  const { sigma1, sigma2 } = state;
+  dt = dt || 0.05;
+  // Replicator dynamics update
+  const Ay = sigma1.map((_, i) => sigma2.reduce((s, y, j) => s + A[i][j] * y, 0));
+  const xAy = sigma1.reduce((s, x, i) => s + x * Ay[i], 0);
+  const dx = sigma1.map((x, i) => x * (Ay[i] - xAy));
+
+  const ATx = sigma2.map((_, j) => sigma1.reduce((s, x, i) => s - x * A[i][j], 0));
+  const yATx = sigma2.reduce((s, y, j) => s + y * ATx[j], 0);
+  const dy = sigma2.map((y, j) => y * (ATx[j] - yATx));
+
+  const new1 = sigma1.map((x, i) => x + dt * dx[i]);
+  const new2 = sigma2.map((y, j) => y + dt * dy[j]);
+  const sum1 = new1.reduce((a,b)=>a+b,0), sum2 = new2.reduce((a,b)=>a+b,0);
+
+  state.sigma1 = projectGamma(new1.map(v=>Math.max(1e-8,v/sum1)), gamma);
+  state.sigma2 = projectGamma(new2.map(v=>Math.max(1e-8,v/sum2)), gamma);
+  state.history.push([...state.sigma1]);
+  state.t++;
+  return state;
+}
+
+// ============================================================
+// NASH CONV
+// ============================================================
+function nashConv(sigma1, sigma2) {
+  const eu = sigma1.reduce((s,x,i) => s + x * sigma2.reduce((s2,y,j) => s2 + y * A[i][j], 0), 0);
+  let br1 = -Infinity;
+  for (let i = 0; i < K; i++) {
+    const v = sigma2.reduce((s,y,j) => s + y * A[i][j], 0);
+    br1 = Math.max(br1, v);
+  }
+  let br2 = -Infinity;
+  for (let j = 0; j < K; j++) {
+    const v = sigma1.reduce((s,x,i) => s + x * (-A[i][j]), 0);
+    br2 = Math.max(br2, v);
+  }
+  return Math.max(0, br1 - eu) + Math.max(0, br2 - (-eu));
+}
+
+// ============================================================
+// STATE
+// ============================================================
+let stateRM = createRM();
+let stateHedge = createHedge();
+let statePRD = createPRD();
+let gamma = 0.4;
+let nashConvHistRM = [], nashConvHistHedge = [], nashConvHistPRD = [];
+let autoTimer = null;
+let iterCount = 0;
+
+function updateGamma(v) {
+  gamma = v / 100;
+  document.getElementById('gamma-val').textContent = gamma.toFixed(2);
+}
+
+// ============================================================
+// SIMPLEX DRAWING
+// ============================================================
+function drawSimplex(canvasId, sigma, history, color, label) {
+  const canvas = document.getElementById(canvasId);
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#0f3460';
+  ctx.fillRect(0, 0, W, H);
+
+  // Triangle vertices (barycentric → Cartesian)
+  // (1,0,0) = top, (0,1,0) = bottom-left, (0,0,1) = bottom-right
+  const pad = 24;
+  const v0 = {x: W/2, y: pad};        // strategy 0 (top)
+  const v1 = {x: pad, y: H-pad};      // strategy 1 (bottom-left)
+  const v2 = {x: W-pad, y: H-pad};    // strategy 2 (bottom-right)
+
+  // Draw triangle
+  ctx.strokeStyle = '#2d4a6e';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(v0.x, v0.y);
+  ctx.lineTo(v1.x, v1.y);
+  ctx.lineTo(v2.x, v2.y);
+  ctx.closePath();
+  ctx.stroke();
+
+  // Corner labels
+  ctx.fillStyle = '#a0c4ff';
+  ctx.font = '10px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(STRATS[0], v0.x, v0.y - 6);
+  ctx.textAlign = 'right';
+  ctx.fillText(STRATS[1], v1.x - 4, v1.y + 4);
+  ctx.textAlign = 'left';
+  ctx.fillText(STRATS[2], v2.x + 4, v2.y + 4);
+
+  function bary2cart(s) {
+    return {
+      x: s[0]*v0.x + s[1]*v1.x + s[2]*v2.x,
+      y: s[0]*v0.y + s[1]*v1.y + s[2]*v2.y
+    };
+  }
+
+  // Draw trajectory
+  if (history.length > 1) {
+    ctx.strokeStyle = color + '55';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    const p0 = bary2cart(history[0]);
+    ctx.moveTo(p0.x, p0.y);
+    history.forEach(s => {
+      const p = bary2cart(s);
+      ctx.lineTo(p.x, p.y);
+    });
+    ctx.stroke();
+  }
+
+  // Draw current point
+  const pt = bary2cart(sigma);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(pt.x, pt.y, 6, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Start point
+  if (history.length > 0) {
+    const ps = bary2cart(history[0]);
+    ctx.fillStyle = '#888';
+    ctx.beginPath();
+    ctx.arc(ps.x, ps.y, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // NE point (uniform for this game — actual NE computed below)
+  ctx.strokeStyle = '#55efc4';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([3,3]);
+  const pne = bary2cart(neApprox);
+  ctx.beginPath();
+  ctx.arc(pne.x, pne.y, 8, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#55efc488';
+  ctx.font = '9px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('NE', pne.x, pne.y - 11);
+}
+
+function drawStratBars(containerId, sigma, color) {
+  const container = document.getElementById(containerId);
+  let html = '';
+  sigma.forEach((v, i) => {
+    const w = Math.round(v * 140);
+    html += `<div style="display:flex;align-items:center;gap:5px;margin:2px 0;font-size:0.78em">
+      <div style="width:55px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${STRATS[i]}</div>
+      <div style="flex:1;background:#0f3460;border-radius:2px;height:12px;overflow:hidden">
+        <div style="height:100%;background:${color};width:${w}px;border-radius:2px;transition:width 0.3s"></div></div>
+      <div style="width:32px;text-align:right;color:#a0c4ff">${(v*100).toFixed(0)}%</div>
+    </div>`;
+  });
+  container.innerHTML = html;
+}
+
+// Compute approximate NE via replicator dynamics
+let neApprox = [1/3, 1/3, 1/3];
+(function computeNE() {
+  let x = [1/3,1/3,1/3], y = [1/3,1/3,1/3];
+  for (let iter = 0; iter < 10000; iter++) {
+    const Ay = x.map((_,i) => y.reduce((s,yj,j) => s+A[i][j]*yj, 0));
+    const xAy = x.reduce((s,xi,i)=>s+xi*Ay[i],0);
+    x = x.map((xi,i) => Math.max(1e-8, xi*(1+0.003*(Ay[i]-xAy))));
+    const sx=x.reduce((a,b)=>a+b,0); x=x.map(v=>v/sx);
+    const ATx = y.map((_,j)=>x.reduce((s,xi,i)=>s-xi*A[i][j],0));
+    const yATx = y.reduce((s,yj,j)=>s+yj*ATx[j],0);
+    y = y.map((yj,j)=>Math.max(1e-8,yj*(1+0.003*(ATx[j]-yATx))));
+    const sy=y.reduce((a,b)=>a+b,0); y=y.map(v=>v/sy);
+  }
+  neApprox = x;
+})();
+
+function drawNashConvChart() {
+  const canvas = document.getElementById('nashconv-canvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#0f3460';
+  ctx.fillRect(0, 0, W, H);
+
+  const hists = [
+    { data: nashConvHistRM, color: '#ff6b6b', label: 'RM' },
+    { data: nashConvHistHedge, color: '#fdcb6e', label: 'Hedge' },
+    { data: nashConvHistPRD, color: '#a0c4ff', label: 'PRD' }
+  ];
+
+  const maxLen = Math.max(...hists.map(h=>h.data.length), 2);
+  const maxV = Math.max(...hists.flatMap(h=>h.data), 0.01);
+  const pad = 25;
+
+  hists.forEach(({data, color, label}) => {
+    if (data.length < 2) return;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    data.forEach((v, i) => {
+      const x = pad + (i/(maxLen-1))*(W-pad-5);
+      const y = H - pad - (v/maxV)*(H-pad-5);
+      if (i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    });
+    ctx.stroke();
+    // Label at end
+    if (data.length > 0) {
+      const x = pad + ((data.length-1)/(maxLen-1))*(W-pad-5);
+      const y = H - pad - (data[data.length-1]/maxV)*(H-pad-5);
+      ctx.fillStyle = color; ctx.font = '9px sans-serif'; ctx.textAlign = 'left';
+      ctx.fillText(label, Math.min(x+2, W-20), y);
+    }
+  });
+
+  ctx.fillStyle = '#888'; ctx.font = '9px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('Iteration', W/2, H-2);
+  ctx.fillStyle = '#888'; ctx.textAlign = 'right';
+  ctx.fillText(maxV.toFixed(2), pad-2, 12);
+  ctx.fillText('0', pad-2, H-pad+2);
+}
+
+function drawPayoffMatrix() {
+  const canvas = document.getElementById('payoff-canvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#0f3460'; ctx.fillRect(0, 0, W, H);
+  const pad = 48, cw = (W-pad)/K, ch = (H-pad)/K;
+  ctx.font = '9px sans-serif'; ctx.textAlign = 'center';
+  // Headers
+  ctx.fillStyle = '#74b9ff';
+  for (let j = 0; j < K; j++) ctx.fillText(STRATS[j].slice(0,3), pad+j*cw+cw/2, 14);
+  ctx.fillStyle = '#ff6b6b'; ctx.textAlign = 'right';
+  for (let i = 0; i < K; i++) ctx.fillText(STRATS[i].slice(0,3), pad-4, pad+i*ch+ch/2+4);
+  // Cells
+  for (let i = 0; i < K; i++) {
+    for (let j = 0; j < K; j++) {
+      const v = A[i][j];
+      const t = (v+0.6)/1.2;
+      ctx.fillStyle = v > 0 ? `rgba(85,239,196,${0.1+t*0.6})` : `rgba(255,118,117,${0.1+Math.abs(t-0.5)*0.6})`;
+      ctx.fillRect(pad+j*cw, pad+i*ch, cw-2, ch-2);
+      ctx.fillStyle = v > 0 ? '#55efc4' : '#ff7675';
+      ctx.font = '10px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(v.toFixed(1), pad+j*cw+cw/2-1, pad+i*ch+ch/2+4);
+    }
+  }
+}
+
+function updateAll() {
+  const nc_rm = nashConv(stateRM.sigma1, stateRM.sigma2);
+  const nc_hedge = nashConv(stateHedge.sigma1, stateHedge.sigma2);
+  const nc_prd = nashConv(statePRD.sigma1, statePRD.sigma2);
+
+  nashConvHistRM.push(nc_rm);
+  nashConvHistHedge.push(nc_hedge);
+  nashConvHistPRD.push(nc_prd);
+
+  drawSimplex('simplex-rm', stateRM.sigma1, stateRM.history, '#ff6b6b', 'RM');
+  drawSimplex('simplex-hedge', stateHedge.sigma1, stateHedge.history, '#fdcb6e', 'Hedge');
+  drawSimplex('simplex-prd', statePRD.sigma1, statePRD.history, '#a0c4ff', 'PRD');
+
+  drawStratBars('strat-rm', stateRM.sigma1, '#e94560');
+  drawStratBars('strat-hedge', stateHedge.sigma1, '#d6a800');
+  drawStratBars('strat-prd', statePRD.sigma1, '#0984e3');
+
+  document.getElementById('nc-rm').textContent = nc_rm.toFixed(4);
+  document.getElementById('nc-hedge').textContent = nc_hedge.toFixed(4);
+  document.getElementById('nc-prd').textContent = nc_prd.toFixed(4);
+
+  drawNashConvChart();
+  document.getElementById('iter-display').textContent = `Iteration: ${iterCount}`;
+}
+
+function stepAll() {
+  stateRM = stepRM(stateRM);
+  stateHedge = stepHedge(stateHedge, 0.1);
+  statePRD = stepPRD(statePRD, gamma, 0.05);
+  iterCount++;
+  updateAll();
+}
+
+function startAll() {
+  if (autoTimer) { clearInterval(autoTimer); autoTimer = null; return; }
+  const speed = parseInt(document.getElementById('speed-slider').value);
+  autoTimer = setInterval(() => {
+    if (iterCount >= 200) { clearInterval(autoTimer); autoTimer = null; return; }
+    stepAll();
+  }, 550 - speed);
+}
+
+function resetAll() {
+  if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+  stateRM = createRM(); stateHedge = createHedge(); statePRD = createPRD();
+  nashConvHistRM = []; nashConvHistHedge = []; nashConvHistPRD = [];
+  iterCount = 0;
+  document.getElementById('iter-display').textContent = 'Iteration: 0';
+  document.getElementById('nc-rm').textContent = '—';
+  document.getElementById('nc-hedge').textContent = '—';
+  updateAll();
+}
+
+// We only have 2 simplex columns — PRD is shown in a note
+// Actually let's add PRD simplex to hedge column as a third...
+// Instead, let's note PRD results in the NashConv chart and text
+
+// Initialize
+drawPayoffMatrix();
+updateAll();
+</script>
+
+<!-- Add PRD simplex by overriding hedge panel after load -->
+<style>
+/* Override main layout to show 3 panels side by side in a bottom row */
+.prd-panel { position: fixed; bottom: 0; display: none; }
+</style>
+</body>
+</html>

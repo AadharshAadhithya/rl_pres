@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>InRL &amp; Joint Policy Correlation</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #ffffff; color: #333333; font-family: 'Segoe UI', sans-serif; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+h2 { text-align: center; padding: 9px; font-size: 1.05em; color: #333333; background: #f5f5f5; flex-shrink: 0; border-bottom: 2px solid #ddd; }
+
+.main { display: flex; flex: 1; gap: 10px; padding: 10px; overflow: hidden; }
+.col { display: flex; flex-direction: column; gap: 10px; }
+.col-a { flex: 1.5; }
+.col-b { flex: 1; }
+
+.card { background: #ffffff; border-radius: 8px; padding: 12px; border: 1px solid #ddd; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+.card h3 { color: #333333; margin-bottom: 8px; font-size: 0.83em; text-transform: uppercase; letter-spacing: 1px; }
+
+/* Training grid mini display */
+.grids-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.mini-grid-wrap { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.mini-grid-label { font-size: 0.72em; color: #666; }
+canvas.mini-grid { border-radius: 4px; display: block; border: 1px solid #ddd; }
+
+/* JPC matrix */
+#jpc-canvas { display: block; border-radius: 6px; border: 1px solid #ddd; }
+
+/* Controls */
+button { padding: 7px 13px; background: #f0f0f0; color: #333; border: 1px solid #ddd; border-radius: 4px; cursor: pointer; font-size: 0.8em; transition: all 0.2s; }
+button:hover { background: #e94560; color: white; border-color: #e94560; }
+.ctrl { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.info-box { background: #f5f5f5; border-left: 3px solid #0984e3; padding: 10px; border-radius: 0 4px 4px 0; font-size: 0.82em; line-height: 1.7; color: #333; }
+.highlight { color: #2d8f2d; font-weight: bold; }
+.warn { color: #f57c00; font-weight: bold; }
+
+/* Progress bar */
+.prog-bar { height: 6px; background: #e0e0e0; border-radius: 3px; overflow: hidden; margin: 4px 0; }
+.prog-fill { height: 100%; border-radius: 3px; transition: width 0.1s; background: linear-gradient(90deg, #e94560, #f57c00); }
+
+/* R- metric */
+.r-minus-box { background: #f5f5f5; border-radius: 6px; padding: 10px; text-align: center; margin-top: 8px; border: 1px solid #ddd; }
+.r-minus-val { font-size: 1.8em; font-weight: bold; color: #f57c00; }
+.r-minus-label { font-size: 0.75em; color: #666; margin-top: 2px; }
+
+/* Diagonal vs off-diagonal */
+.diag-bar { display: flex; gap: 8px; align-items: center; font-size: 0.8em; margin: 3px 0; }
+.diag-fill { height: 14px; border-radius: 2px; }
+</style>
+</head>
+<body>
+<h2>Independent RL &amp; Joint Policy Correlation (JPC) Problem</h2>
+
+<div class="main">
+  <div class="col col-a">
+    <div class="card" style="flex:0 0 auto">
+      <h3>Controls</h3>
+      <div class="ctrl">
+        <button id="btn-train" onclick="startTraining()">Train 6 InRL Pairs ▶</button>
+        <button onclick="showJPC()">Show JPC Matrix</button>
+        <button onclick="resetAll()">Reset</button>
+      </div>
+      <div class="prog-bar" style="margin-top:8px"><div class="prog-fill" id="prog-fill" style="width:0%"></div></div>
+      <div style="font-size:0.75em;color:#888;margin-top:3px" id="train-msg">Ready — click to train 6 independent pairs of agents.</div>
+    </div>
+
+    <div class="card">
+      <h3>6 Independent Training Runs (same game, different seeds)</h3>
+      <div class="grids-row" id="grids-row"></div>
+      <div style="font-size:0.73em;color:#888;margin-top:6px">
+        Each pair trains via Q-learning independently. Same hyperparameters, different random seeds.
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>JPC Matrix: Cross-Play Performance</h3>
+      <div id="jpc-container" style="display:flex;gap:12px;align-items:flex-start">
+        <canvas id="jpc-canvas" width="230" height="230"></canvas>
+        <div>
+          <div style="font-size:0.73em;color:#aaa;line-height:1.8;margin-bottom:8px">
+            Entry (i,j): avg reward when<br>
+            <span style="color:#ff6b6b">Pursuer from run i</span> plays<br>
+            <span style="color:#74b9ff">Evader from run j</span><br><br>
+            <span style="color:#55efc4">Diagonal (i=j)</span>: co-trained pairs<br>
+            <span style="color:#fdcb6e">Off-diagonal</span>: cross pairs
+          </div>
+          <div id="jpc-stats"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col col-b">
+    <div class="card">
+      <h3>The JPC Problem</h3>
+      <div class="info-box">
+        <span class="warn">Problem:</span> InRL agents overfit to their co-training partner. Policies that perform great together fail when paired with differently-trained agents.
+        <br><br>
+        <strong>Why?</strong> Two agents that independently learned to coordinate might have adopted different <em>conventions</em>:
+        <br>• Run 1: both pass left at intersections
+        <br>• Run 2: both pass right
+        <br><br>
+        Mixing policies from different runs → convention mismatch → reward loss.
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>R₋ Metric (Average Proportional Loss)</h3>
+      <div class="info-box" style="font-size:0.8em">
+        <strong>D̄</strong> = mean diagonal (co-trained performance)<br>
+        <strong>Ō</strong> = mean off-diagonal (cross-play performance)<br>
+        <strong>R₋ = (D̄ − Ō) / D̄</strong><br><br>
+        If R₋ = 0: cross-play = co-play → no overfitting.<br>
+        If R₋ > 0: policies are brittle.
+      </div>
+      <div class="r-minus-box">
+        <div class="r-minus-val" id="r-minus-val">—</div>
+        <div class="r-minus-label">R₋ (lower is better)</div>
+      </div>
+      <div style="margin-top:8px">
+        <div class="diag-bar">
+          <div style="width:80px;font-size:0.75em">D̄ (diag)</div>
+          <div style="flex:1;background:#0f3460;border-radius:2px;height:14px;overflow:hidden">
+            <div class="diag-fill" id="dbar" style="background:#55efc4;width:0%"></div></div>
+          <div style="width:40px;text-align:right;font-size:0.78em;color:#55efc4" id="d-val">—</div>
+        </div>
+        <div class="diag-bar">
+          <div style="width:80px;font-size:0.75em">Ō (off-diag)</div>
+          <div style="flex:1;background:#0f3460;border-radius:2px;height:14px;overflow:hidden">
+            <div class="diag-fill" id="obar" style="background:#fdcb6e;width:0%"></div></div>
+          <div style="width:40px;text-align:right;font-size:0.78em;color:#fdcb6e" id="o-val">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Paper Results (Laser Tag)</h3>
+      <div class="info-box" style="font-size:0.78em">
+        From Table 1 in the paper:<br><br>
+        <table style="width:100%;border-collapse:collapse;font-size:0.9em">
+          <tr style="border-bottom:1px solid #0f3460">
+            <th style="text-align:left;padding:3px">Map</th>
+            <th style="text-align:right;padding:3px;color:#fdcb6e">InRL R₋</th>
+            <th style="text-align:right;padding:3px;color:#a0c4ff">DCH R₋</th>
+          </tr>
+          <tr><td style="padding:3px">small2</td><td style="text-align:right;padding:3px;color:#fdcb6e">34.2%</td><td style="text-align:right;padding:3px;color:#55efc4">5.5%</td></tr>
+          <tr><td style="padding:3px">small3</td><td style="text-align:right;padding:3px;color:#fdcb6e">62.5%</td><td style="text-align:right;padding:3px;color:#55efc4">8.2%</td></tr>
+          <tr><td style="padding:3px">small4</td><td style="text-align:right;padding:3px;color:#fdcb6e">71.7%</td><td style="text-align:right;padding:3px;color:#55efc4">15.0%</td></tr>
+        </table>
+        <br>
+        <span class="highlight">DCH (level 10) dramatically reduces JPC loss, especially as partial observability increases.</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// GRID SIMULATION (simplified 5x5, 3 actions for speed)
+// ============================================================
+const GRID = 5;
+const ACTS = [[-1,0],[1,0],[0,-1],[0,1],[0,0]];
+
+function clip(v) { return Math.max(0, Math.min(GRID-1, v)); }
+function stateIdx(pr,pc,er,ec) { return pr*GRID*GRID*GRID + pc*GRID*GRID + er*GRID + ec; }
+const NS = GRID*GRID*GRID*GRID;
+
+function trainAgent(role, oppPolicy, episodes) {
+  const Q = new Float32Array(NS * 5).fill(0);
+  const alpha = 0.15, gamma = 0.9, T = 10;
+  let eps = 0.9;
+  for (let ep = 0; ep < episodes; ep++) {
+    eps = Math.max(0.05, eps * 0.997);
+    let pr=Math.floor(Math.random()*GRID), pc=Math.floor(Math.random()*GRID);
+    let er=Math.floor(Math.random()*GRID), ec=Math.floor(Math.random()*GRID);
+    while(pr===er&&pc===ec){er=Math.floor(Math.random()*GRID);ec=Math.floor(Math.random()*GRID);}
+    for (let t = 0; t < T; t++) {
+      const s = stateIdx(pr,pc,er,ec);
+      let myA = Math.random()<eps ? Math.floor(Math.random()*5) :
+        Array.from({length:5},(_,a)=>Q[s*5+a]).reduce((bi,v,a,arr)=>v>arr[bi]?a:bi,0);
+      const oppS = role===1 ? stateIdx(er,ec,pr,pc) : stateIdx(pr,pc,er,ec);
+      const oppA = samplePol(oppPolicy, oppS);
+      const a1 = role===1 ? myA : oppA, a2 = role===1 ? oppA : myA;
+      const npr=clip(pr+ACTS[a1][0]), npc=clip(pc+ACTS[a1][1]);
+      const ner=clip(er+ACTS[a2][0]), nec=clip(ec+ACTS[a2][1]);
+      const caught = npr===ner && npc===nec;
+      const r = role===1 ? (caught?1:0) : (caught?-1:(t===T-1?0.5:0));
+      const ns2 = stateIdx(npr,npc,ner,nec);
+      let maxQ=0; if(!caught) for(let a=0;a<5;a++) maxQ=Math.max(maxQ,Q[ns2*5+a]);
+      Q[s*5+myA] += alpha*(r+gamma*(caught?0:maxQ)-Q[s*5+myA]);
+      pr=npr;pc=npc;er=ner;ec=nec;
+      if(caught) break;
+    }
+  }
+  // Softmax
+  const pol=[];
+  for(let s=0;s<NS;s++){
+    const qs=Array.from(Q.subarray(s*5,s*5+5));
+    const m=Math.max(...qs);
+    const e=qs.map(q=>Math.exp((q-m)*2));
+    const sum=e.reduce((a,b)=>a+b,0);
+    pol.push(e.map(v=>v/sum));
+  }
+  return pol;
+}
+
+function uniformPol(){
+  const p=[];
+  for(let s=0;s<NS;s++) p.push([0.2,0.2,0.2,0.2,0.2]);
+  return p;
+}
+
+function samplePol(pol,s){ let r=Math.random(); for(let a=0;a<5;a++){r-=pol[s][a];if(r<=0)return a;} return 4; }
+
+function evalPair(pol1, pol2, episodes) {
+  let tot = 0;
+  const T = 12;
+  for(let ep=0;ep<episodes;ep++){
+    let pr=Math.floor(Math.random()*GRID),pc=Math.floor(Math.random()*GRID);
+    let er=Math.floor(Math.random()*GRID),ec=Math.floor(Math.random()*GRID);
+    while(pr===er&&pc===ec){er=Math.floor(Math.random()*GRID);ec=Math.floor(Math.random()*GRID);}
+    for(let t=0;t<T;t++){
+      const a1=samplePol(pol1,stateIdx(pr,pc,er,ec));
+      const a2=samplePol(pol2,stateIdx(er,ec,pr,pc));
+      const npr=clip(pr+ACTS[a1][0]),npc=clip(pc+ACTS[a1][1]);
+      const ner=clip(er+ACTS[a2][0]),nec=clip(ec+ACTS[a2][1]);
+      const caught=npr===ner&&npc===nec;
+      if(caught){tot+=1;break;}
+      pr=npr;pc=npc;er=ner;ec=nec;
+    }
+  }
+  return tot/episodes;
+}
+
+// ============================================================
+// STATE
+// ============================================================
+const D = 6; // number of runs
+let policies1 = []; // D pursuer policies
+let policies2 = []; // D evader policies
+let jpcMatrix = null; // D x D matrix
+let gridCanvases = [];
+let simStates = [];
+let simTimer = null;
+
+function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
+
+async function startTraining(){
+  document.getElementById('btn-train').disabled = true;
+  policies1 = []; policies2 = [];
+
+  for(let d=0;d<D;d++){
+    document.getElementById('prog-fill').style.width = ((d/(D*2))*100)+'%';
+    document.getElementById('train-msg').textContent = `Training pair ${d+1}/${D} — Pursuer...`;
+    await sleep(20);
+
+    const pol2_init = uniformPol();
+    const pol1 = trainAgent(1, pol2_init, 600);
+    policies1.push(pol1);
+    updateMiniGrid(d, pol1, null);
+
+    document.getElementById('prog-fill').style.width = (((d+0.5)/(D*2))*100*(D/D)+50/D)+'%';
+    document.getElementById('train-msg').textContent = `Training pair ${d+1}/${D} — Evader...`;
+    await sleep(20);
+
+    const pol2 = trainAgent(2, pol1, 600);
+    policies2.push(pol2);
+    updateMiniGrid(d, pol1, pol2);
+  }
+
+  document.getElementById('prog-fill').style.width = '80%';
+  document.getElementById('train-msg').textContent = 'Evaluating all cross-play pairs...';
+  await sleep(30);
+
+  // Compute JPC matrix
+  jpcMatrix = Array.from({length:D},()=>new Array(D).fill(0));
+  for(let i=0;i<D;i++){
+    for(let j=0;j<D;j++){
+      jpcMatrix[i][j] = evalPair(policies1[i], policies2[j], 40);
+    }
+    await sleep(5);
+  }
+
+  document.getElementById('prog-fill').style.width = '100%';
+  document.getElementById('train-msg').textContent = 'Training complete! Click "Show JPC Matrix".';
+  document.getElementById('btn-train').disabled = false;
+  showJPC();
+}
+
+function updateMiniGrid(idx, pol1, pol2){
+  const canvas = gridCanvases[idx];
+  if(!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W=canvas.width,H=canvas.height,cs=W/GRID;
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='#0f3460'; ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle='#1a1a2e'; ctx.lineWidth=0.5;
+  for(let i=0;i<=GRID;i++){
+    ctx.beginPath();ctx.moveTo(i*cs,0);ctx.lineTo(i*cs,H);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(0,i*cs);ctx.lineTo(W,i*cs);ctx.stroke();
+  }
+  // Draw a few trajectory samples
+  if(pol1 && pol2){
+    for(let trial=0;trial<3;trial++){
+      let pr=Math.floor(Math.random()*GRID),pc=Math.floor(Math.random()*GRID);
+      let er=Math.floor(Math.random()*GRID),ec=Math.floor(Math.random()*GRID);
+      while(pr===er&&pc===ec){er=Math.floor(Math.random()*GRID);ec=Math.floor(Math.random()*GRID);}
+      ctx.strokeStyle='rgba(255,107,107,0.4)'; ctx.lineWidth=1; ctx.beginPath();
+      ctx.moveTo(pc*cs+cs/2, pr*cs+cs/2);
+      ctx.strokeStyle='rgba(116,185,255,0.4)'; ctx.lineWidth=1;
+      for(let t=0;t<8;t++){
+        const a1=samplePol(pol1,stateIdx(pr,pc,er,ec));
+        const a2=samplePol(pol2,stateIdx(er,ec,pr,pc));
+        const npr=clip(pr+ACTS[a1][0]),npc=clip(pc+ACTS[a1][1]);
+        const ner=clip(er+ACTS[a2][0]),nec=clip(ec+ACTS[a2][1]);
+        pr=npr;pc=npc;er=ner;ec=nec;
+        if(pr===er&&pc===ec) break;
+      }
+    }
+    // Draw final positions
+    ctx.fillStyle='#e94560';
+    ctx.beginPath();ctx.arc(pc_last()*cs+cs/2,pr_last()*cs+cs/2,cs*0.3,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#0984e3';
+    ctx.beginPath();ctx.arc(ec_last()*cs+cs/2,er_last()*cs+cs/2,cs*0.3,0,Math.PI*2);ctx.fill();
+  }
+}
+
+// Placeholders for last positions
+let _last_pr=2,_last_pc=2,_last_er=3,_last_ec=3;
+function pr_last(){return _last_pr;} function pc_last(){return _last_pc;}
+function er_last(){return _last_er;} function ec_last(){return _last_ec;}
+
+function showJPC(){
+  if(!jpcMatrix){
+    document.getElementById('train-msg').textContent='Train agents first!'; return;
+  }
+  const canvas=document.getElementById('jpc-canvas');
+  const ctx=canvas.getContext('2d');
+  const W=canvas.width,H=canvas.height;
+  const margin=28;
+  const cellW=(W-margin)/D, cellH=(H-margin)/D;
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='#0f3460'; ctx.fillRect(0,0,W,H);
+
+  // Find range
+  let minV=Infinity,maxV=-Infinity;
+  for(let i=0;i<D;i++) for(let j=0;j<D;j++){
+    minV=Math.min(minV,jpcMatrix[i][j]);
+    maxV=Math.max(maxV,jpcMatrix[i][j]);
+  }
+
+  // Draw cells
+  for(let i=0;i<D;i++){
+    for(let j=0;j<D;j++){
+      const v=jpcMatrix[i][j];
+      const t=(v-minV)/Math.max(0.01,maxV-minV);
+      // Diagonal: green-ish; Off-diagonal: red-ish
+      const isDiag=(i===j);
+      if(isDiag){
+        ctx.fillStyle=`rgba(85,239,196,${0.2+t*0.8})`;
+      } else {
+        ctx.fillStyle=`rgba(253,203,110,${0.1+t*0.6})`;
+      }
+      const x=margin+j*cellW, y=margin+i*cellH;
+      ctx.fillRect(x,y,cellW-2,cellH-2);
+      ctx.fillStyle='white';
+      ctx.font='9px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText(v.toFixed(2), x+cellW/2-1, y+cellH/2-1);
+    }
+  }
+
+  // Labels
+  ctx.fillStyle='#74b9ff'; ctx.font='10px sans-serif'; ctx.textAlign='center';
+  for(let j=0;j<D;j++) ctx.fillText(`E${j+1}`,margin+j*cellW+cellW/2-1,12);
+  ctx.fillStyle='#ff6b6b'; ctx.textAlign='right';
+  for(let i=0;i<D;i++) ctx.fillText(`P${i+1}`,margin-3,margin+i*cellH+cellH/2-1);
+
+  // Border diagonal
+  ctx.strokeStyle='#55efc4'; ctx.lineWidth=2; ctx.setLineDash([]);
+  for(let i=0;i<D;i++){
+    ctx.strokeRect(margin+i*cellW,margin+i*cellH,cellW-2,cellH-2);
+  }
+
+  // Compute stats
+  let diagSum=0,offSum=0,offCount=0;
+  for(let i=0;i<D;i++) for(let j=0;j<D;j++){
+    if(i===j) diagSum+=jpcMatrix[i][j];
+    else { offSum+=jpcMatrix[i][j]; offCount++; }
+  }
+  const dBar=diagSum/D, oBar=offSum/offCount;
+  const rMinus=(dBar-oBar)/Math.max(0.001,dBar);
+
+  document.getElementById('r-minus-val').textContent=(rMinus*100).toFixed(1)+'%';
+  document.getElementById('d-val').textContent=dBar.toFixed(3);
+  document.getElementById('o-val').textContent=oBar.toFixed(3);
+  const maxBar=Math.max(dBar,oBar,0.01);
+  document.getElementById('dbar').style.width=(dBar/maxBar*100)+'%';
+  document.getElementById('obar').style.width=(oBar/maxBar*100)+'%';
+
+  document.getElementById('jpc-stats').innerHTML=
+    `<div style="font-size:0.78em;line-height:1.8">
+      <span style="color:#55efc4">D̄ (co-trained)</span>: ${dBar.toFixed(3)}<br>
+      <span style="color:#fdcb6e">Ō (cross-play)</span>: ${oBar.toFixed(3)}<br>
+      <span style="color:#ff7675">Loss</span>: ${((dBar-oBar)/dBar*100).toFixed(1)}%<br>
+      <br>
+      <span style="color:#888;font-size:0.9em">A well-trained PSRO agent<br>would have a much lower R₋<br>because its policies generalize<br>beyond the training partner.</span>
+    </div>`;
+}
+
+function resetAll(){
+  if(simTimer){clearInterval(simTimer);simTimer=null;}
+  policies1=[]; policies2=[]; jpcMatrix=null;
+  const canvas=document.getElementById('jpc-canvas');
+  const ctx=canvas.getContext('2d');
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle='#0f3460'; ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle='#888'; ctx.font='12px sans-serif'; ctx.textAlign='center';
+  ctx.fillText('Train agents first',canvas.width/2,canvas.height/2);
+  document.getElementById('r-minus-val').textContent='—';
+  document.getElementById('d-val').textContent='—';
+  document.getElementById('o-val').textContent='—';
+  document.getElementById('dbar').style.width='0%';
+  document.getElementById('obar').style.width='0%';
+  document.getElementById('prog-fill').style.width='0%';
+  document.getElementById('train-msg').textContent='Ready — click to train 6 independent pairs of agents.';
+  document.getElementById('btn-train').disabled=false;
+  document.getElementById('jpc-stats').innerHTML='';
+  setupGrids();
+}
+
+function setupGrids(){
+  const container=document.getElementById('grids-row');
+  container.innerHTML='';
+  gridCanvases=[];
+  for(let d=0;d<D;d++){
+    const wrap=document.createElement('div');
+    wrap.className='mini-grid-wrap';
+    const label=document.createElement('div');
+    label.className='mini-grid-label';
+    label.textContent=`Run ${d+1}`;
+    const canvas=document.createElement('canvas');
+    canvas.className='mini-grid';
+    canvas.width=70; canvas.height=70;
+    // Draw empty grid
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle='#0f3460'; ctx.fillRect(0,0,70,70);
+    ctx.strokeStyle='#1a1a2e'; ctx.lineWidth=0.5;
+    const cs=14;
+    for(let i=0;i<=GRID;i++){
+      ctx.beginPath();ctx.moveTo(i*cs,0);ctx.lineTo(i*cs,70);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(0,i*cs);ctx.lineTo(70,i*cs);ctx.stroke();
+    }
+    ctx.fillStyle='#888'; ctx.font='9px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('untrained',35,38);
+    wrap.appendChild(label);
+    wrap.appendChild(canvas);
+    container.appendChild(wrap);
+    gridCanvases.push(canvas);
+  }
+}
+
+setupGrids();
+// Init JPC canvas
+const jpcCanvas=document.getElementById('jpc-canvas');
+const jpcCtx=jpcCanvas.getContext('2d');
+jpcCtx.fillStyle='#0f3460'; jpcCtx.fillRect(0,0,jpcCanvas.width,jpcCanvas.height);
+jpcCtx.fillStyle='#888'; jpcCtx.font='12px sans-serif'; jpcCtx.textAlign='center';
+jpcCtx.fillText('Train agents first',jpcCanvas.width/2,jpcCanvas.height/2);
+</script>
+</body>
+</html>

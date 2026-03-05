@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Extensive-Form Games</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #ffffff; color: #333333; font-family: 'Segoe UI', sans-serif; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+h2 { text-align: center; padding: 10px; font-size: 1.1em; color: #333333; background: #f5f5f5; flex-shrink: 0; border-bottom: 2px solid #ddd; }
+
+.main { display: flex; flex: 1; gap: 12px; padding: 12px; overflow: hidden; }
+.left { flex: 1.8; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+.right { flex: 1; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+
+.card { background: #ffffff; border-radius: 8px; padding: 12px; border: 1px solid #ddd; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+.card h3 { color: #333333; margin-bottom: 8px; font-size: 0.85em; text-transform: uppercase; letter-spacing: 1px; }
+
+#tree-canvas { display: block; background: #ffffff; border: 1px solid #ddd; border-radius: 6px; cursor: pointer; }
+
+/* Buttons */
+button { padding: 7px 13px; background: #f0f0f0; color: #333; border: 1px solid #ddd; border-radius: 4px; cursor: pointer; font-size: 0.8em; transition: all 0.2s; }
+button:hover { background: #e94560; color: white; border-color: #e94560; }
+button.active { background: #e94560; color: white; border-color: #e94560; }
+.ctrl { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.info-box { background: #f5f5f5; border-left: 3px solid #0984e3; padding: 10px; border-radius: 0 4px 4px 0; font-size: 0.82em; line-height: 1.7; color: #333; }
+.highlight { color: #2d8f2d; font-weight: bold; }
+.warn { color: #f57c00; }
+.p1c { color: #ff6b6b; } .p2c { color: #0984e3; }
+
+/* Complexity table */
+.cmp-table { width: 100%; border-collapse: collapse; font-size: 0.78em; margin-top: 6px; }
+.cmp-table th { background: #f0f0f0; padding: 5px 8px; text-align: left; color: #333; border: 1px solid #ddd; }
+.cmp-table td { padding: 4px 8px; border-bottom: 1px solid #ddd; color: #333; }
+.cmp-table td:last-child { color: #f57c00; }
+
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.75em; margin-top: 6px; }
+.legend-item { display: flex; align-items: center; gap: 5px; }
+.legend-dot { width: 12px; height: 12px; border-radius: 50%; }
+</style>
+</head>
+<body>
+<h2>Extensive-Form Games — Game Tree</h2>
+
+<div class="main">
+  <div class="left">
+    <div class="card" style="flex:0 0 auto">
+      <h3>Controls</h3>
+      <div class="ctrl">
+        <button id="btn-depth" onclick="setDepth(2)">Depth 2</button>
+        <button id="btn-depth3" onclick="setDepth(3)" class="active">Depth 3</button>
+        <button onclick="showMinimax()">Show Minimax</button>
+        <button onclick="showInfoSets()">Toggle Info Sets</button>
+        <button onclick="resetTree()">Reset</button>
+      </div>
+    </div>
+
+    <div class="card" style="flex:1;overflow:hidden;">
+      <h3>Game Tree <span id="tree-info" style="font-size:0.82em;color:#888"></span></h3>
+      <canvas id="tree-canvas"></canvas>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#ff6b6b"></div> Pursuer decides</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#74b9ff"></div> Evader decides</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#55efc4"></div> Terminal (payoff)</div>
+        <div class="legend-item"><div class="legend-dot" style="border:2px solid #fdcb6e;background:transparent"></div> Info set</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="right">
+    <div class="card">
+      <h3>Selected Node</h3>
+      <div class="info-box" id="node-info">
+        Click any node in the tree to see details.
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Normal Form Blowup</h3>
+      <div class="info-box">
+        A <strong>strategy</strong> in extensive form is a <em>complete contingency plan</em> — an action for every possible history.
+        <br><br>
+        In pursuit with T steps and 5 actions, the number of pure strategies per player is:
+      </div>
+      <table class="cmp-table">
+        <thead><tr><th>Steps (T)</th><th>Actions</th><th>Pure strategies</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>5</td><td>5</td></tr>
+          <tr><td>2</td><td>5</td><td>5 + 5² = 30</td></tr>
+          <tr><td>3</td><td>5</td><td>5 + 5² + 5³ = 155</td></tr>
+          <tr><td>5</td><td>5</td><td>~3,900</td></tr>
+          <tr><td>10</td><td>5</td><td>>12 million</td></tr>
+        </tbody>
+      </table>
+      <div style="font-size:0.75em;color:#fdcb6e;margin-top:6px">
+        → Double Oracle must search this space!<br>
+        → PSRO uses RL to navigate it without enumeration.
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Imperfect Information</h3>
+      <div class="info-box">
+        In the full grid game, players only see their own position (partial observation). Nodes where neither player knows the opponent's position are grouped into <span class="warn">information sets</span> (dashed circles).<br><br>
+        This means strategies must work across all states in the info set — you can't condition on unknown information.<br><br>
+        <span class="highlight">This is why PSRO uses neural network policies — they generalize across info sets naturally.</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// TREE STRUCTURE
+// We build a depth-limited game tree for the pursuit game.
+// Nodes: {id, depth, player (1=pursuer,2=evader,0=terminal),
+//         pr,pc,er,ec, children[], action, value, minimaxVal, expanded}
+// Simplified: we alternate Pursuer then Evader each "half-step"
+// For display we use a 3-action version: Left(L), Right(R), Stay(S)
+// (reduces branching to 3x3=9 per joint move, more readable)
+// ============================================================
+const ACTS = ['L', 'R', 'S'];
+const DELTAS = [[-1,0],[1,0],[0,0]]; // col offsets for L,R,S (simplified 1D)
+
+const GRID = 5;
+function clip1d(v) { return Math.max(0, Math.min(GRID-1, v)); }
+
+let treeDepth = 3;
+let showInfoSetsFlag = false;
+let minimaxShown = false;
+let selectedNode = null;
+
+// Build tree: simultaneous moves → we alternate (show half-steps)
+// For simplicity: depth = number of "rounds" (each round = both players move)
+// We only show Pursuer's decision nodes (Evader moves are branches from there)
+// Actually: let's show a tree where each "level" is one player's turn
+// Pursuer (P1) at even depths, Evader (P2) at odd depths
+
+function buildTree(depth, pr, pc, er, ec, id) {
+  const caught = (pr===er && pc===ec);
+  if (caught || depth === 0) {
+    const val = caught ? 1 : 0;
+    return { id, depth: treeDepth - depth, player: 0, pr, pc, er, ec,
+             action: '', children: [], value: val, minimaxVal: val, terminal: true };
+  }
+  const player = (treeDepth - depth) % 2 === 0 ? 1 : 2; // alternate
+  const node = { id, depth: treeDepth - depth, player, pr, pc, er, ec,
+                 action: '', children: [], value: null, minimaxVal: null, terminal: false };
+
+  let childId = id * 10;
+  for (let a = 0; a < ACTS.length; a++) {
+    let npr = pr, npc = pc, ner = er, nec = ec;
+    if (player === 1) {
+      npc = clip1d(pc + DELTAS[a][0]);
+      npr = clip1d(pr + DELTAS[a][1]);
+    } else {
+      nec = clip1d(ec + DELTAS[a][0]);
+      ner = clip1d(er + DELTAS[a][1]);
+    }
+    const child = buildTree(depth - 1, npr, npc, ner, nec, childId++);
+    child.action = ACTS[a];
+    node.children.push(child);
+  }
+  return node;
+}
+
+function computeMinimax(node) {
+  if (node.terminal) return node.minimaxVal;
+  const vals = node.children.map(c => computeMinimax(c));
+  // Player 1 (Pursuer) maximizes, Player 2 (Evader) minimizes
+  node.minimaxVal = node.player === 1 ? Math.max(...vals) : Math.min(...vals);
+  node.minimaxAction = node.player === 1
+    ? vals.indexOf(Math.max(...vals))
+    : vals.indexOf(Math.min(...vals));
+  return node.minimaxVal;
+}
+
+// ============================================================
+// LAYOUT
+// ============================================================
+let treeRoot = null;
+let nodePositions = {};
+let nodeList = [];
+
+function layoutTree(node, x, width, y, levelH) {
+  nodePositions[node.id] = { x, y };
+  nodeList.push(node);
+  if (!node.children.length) return;
+  const childW = width / node.children.length;
+  node.children.forEach((child, i) => {
+    layoutTree(child, x - width/2 + childW*(i+0.5), childW, y + levelH, levelH);
+  });
+}
+
+function flattenTree(node, list) {
+  list.push(node);
+  node.children.forEach(c => flattenTree(c, list));
+}
+
+// ============================================================
+// RENDERING
+// ============================================================
+const canvas = document.getElementById('tree-canvas');
+const ctx = canvas.getContext('2d');
+
+function resizeCanvas() {
+  const parent = canvas.parentElement;
+  canvas.width = parent.clientWidth - 24;
+  canvas.height = parent.clientHeight - 90;
+}
+
+function drawTree() {
+  resizeCanvas();
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#0f3460';
+  ctx.fillRect(0, 0, W, H);
+
+  if (!treeRoot) return;
+
+  // Recompute layout
+  nodePositions = {}; nodeList = [];
+  const levelH = H / (treeDepth + 1.5);
+  layoutTree(treeRoot, W/2, W * 0.9, levelH * 0.6, levelH);
+
+  // Draw edges
+  nodeList.forEach(node => {
+    node.children.forEach(child => {
+      const p = nodePositions[node.id];
+      const c = nodePositions[child.id];
+      if (!p || !c) return;
+
+      // Minimax path
+      const onPath = minimaxShown && node.minimaxAction !== undefined &&
+                     node.children[node.minimaxAction] === child;
+
+      ctx.strokeStyle = onPath ? '#55efc4' : '#2d4a6e';
+      ctx.lineWidth = onPath ? 3 : 1.5;
+      ctx.setLineDash(onPath ? [] : []);
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(c.x, c.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Action label
+      const mx = (p.x + c.x) / 2, my = (p.y + c.y) / 2;
+      ctx.fillStyle = onPath ? '#55efc4' : '#a0c4ff';
+      ctx.font = '11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(child.action, mx + 8, my);
+    });
+  });
+
+  // Info sets (dashed rectangles around nodes at same depth with same player)
+  if (showInfoSetsFlag) {
+    // Group nodes by depth+player
+    const groups = {};
+    nodeList.forEach(n => {
+      if (n.terminal) return;
+      const key = `${n.depth}-${n.player}`;
+      if (!groups[key]) groups[key] = [];
+      groups[key].push(n);
+    });
+    Object.values(groups).forEach(grp => {
+      if (grp.length < 2) return;
+      const positions = grp.map(n => nodePositions[n.id]);
+      const xs = positions.map(p => p.x), ys = positions.map(p => p.y);
+      const x1 = Math.min(...xs) - 18, y1 = Math.min(...ys) - 18;
+      const x2 = Math.max(...xs) + 18, y2 = Math.max(...ys) + 18;
+      ctx.strokeStyle = '#fdcb6e';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.roundRect(x1, y1, x2-x1, y2-y1, 8);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    });
+  }
+
+  // Draw nodes
+  nodeList.forEach(node => {
+    const pos = nodePositions[node.id];
+    if (!pos) return;
+    const r = 14;
+
+    // Node circle
+    if (node.terminal) {
+      ctx.fillStyle = '#1a472a';
+      ctx.strokeStyle = '#55efc4';
+    } else if (node.player === 1) {
+      ctx.fillStyle = '#4a1520';
+      ctx.strokeStyle = '#ff6b6b';
+    } else {
+      ctx.fillStyle = '#0a2a4a';
+      ctx.strokeStyle = '#74b9ff';
+    }
+    if (selectedNode && selectedNode.id === node.id) {
+      ctx.fillStyle = '#5a2a00';
+      ctx.strokeStyle = '#fdcb6e';
+    }
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    if (node.terminal) {
+      ctx.rect(pos.x - r*0.8, pos.y - r*0.8, r*1.6, r*1.6);
+    } else {
+      ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2);
+    }
+    ctx.fill(); ctx.stroke();
+
+    // Label
+    ctx.fillStyle = 'white';
+    ctx.font = 'bold 10px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    if (node.terminal) {
+      ctx.fillText(node.minimaxVal !== null ? node.minimaxVal.toFixed(0) : '?', pos.x, pos.y);
+    } else {
+      ctx.fillText(node.player === 1 ? 'P' : 'E', pos.x, pos.y);
+    }
+
+    // Minimax value annotation
+    if (minimaxShown && !node.terminal && node.minimaxVal !== null) {
+      ctx.fillStyle = '#55efc4';
+      ctx.font = '9px sans-serif';
+      ctx.fillText(`v=${node.minimaxVal.toFixed(1)}`, pos.x, pos.y - r - 6);
+    }
+  });
+
+  // Draw depth labels on left margin
+  const levelLabels = ['Pursuer moves', 'Evader responds', 'Pursuer moves', 'Evader responds'];
+  const levelColors = ['#ff6b6b', '#74b9ff', '#ff6b6b', '#74b9ff'];
+  for (let d = 0; d <= treeDepth; d++) {
+    const y = levelH * 0.6 + d * levelH;
+    ctx.fillStyle = d < treeDepth ? levelColors[d] : '#55efc4';
+    ctx.font = '10px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(d < treeDepth ? `Depth ${d}: ${levelLabels[d]}` : `Depth ${d}: Terminal`, 4, y + 4);
+  }
+
+  // Update info
+  const totalNodes = nodeList.length;
+  const leaves = nodeList.filter(n => n.terminal).length;
+  document.getElementById('tree-info').textContent =
+    `(${totalNodes} nodes, ${leaves} leaves, depth ${treeDepth})`;
+}
+
+// ============================================================
+// INTERACTION
+// ============================================================
+canvas.addEventListener('click', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  // Scale for canvas resolution
+  const scaleX = canvas.width / rect.width, scaleY = canvas.height / rect.height;
+  const cx = mx * scaleX, cy = my * scaleY;
+
+  let closest = null, minDist = Infinity;
+  nodeList.forEach(node => {
+    const pos = nodePositions[node.id];
+    if (!pos) return;
+    const d = Math.hypot(cx - pos.x, cy - pos.y);
+    if (d < minDist) { minDist = d; closest = node; }
+  });
+
+  if (closest && minDist < 25) {
+    selectedNode = closest;
+    const pos = nodePositions[closest.id];
+    const info = closest.terminal
+      ? `<strong>Terminal Node</strong><br>Pursuer at (${closest.pr},${closest.pc}), Evader at (${closest.er},${closest.ec})<br>
+         Payoff: <span class="highlight">${closest.value === 1 ? 'Pursuer catches (+1)' : 'Evader escapes (0)'}</span>
+         ${minimaxShown && closest.minimaxVal !== null ? `<br>Minimax value: <span class="highlight">${closest.minimaxVal}</span>` : ''}`
+      : `<strong>${closest.player === 1 ? '<span class="p1c">Pursuer</span>' : '<span class="p2c">Evader</span>'} Decision Node</strong><br>
+         Depth: ${closest.depth}<br>
+         Pursuer at (${closest.pr},${closest.pc}), Evader at (${closest.er},${closest.ec})<br>
+         Available actions: <span class="highlight">${ACTS.join(', ')}</span><br>
+         ${closest.children.length} children in tree.
+         ${minimaxShown && closest.minimaxVal !== null ? `<br>Minimax value: <span class="highlight">${closest.minimaxVal.toFixed(2)}</span>` : ''}
+         ${showInfoSetsFlag ? `<br><span class="warn">Part of an information set — player doesn't know opponent's exact position.</span>` : ''}`;
+    document.getElementById('node-info').innerHTML = info;
+    drawTree();
+  }
+});
+
+function setDepth(d) {
+  treeDepth = d;
+  document.getElementById('btn-depth').classList.toggle('active', d===2);
+  document.getElementById('btn-depth3').classList.toggle('active', d===3);
+  buildAndDraw();
+}
+
+function showMinimax() {
+  minimaxShown = !minimaxShown;
+  if (minimaxShown) computeMinimax(treeRoot);
+  drawTree();
+}
+
+function showInfoSets() {
+  showInfoSetsFlag = !showInfoSetsFlag;
+  drawTree();
+}
+
+function resetTree() {
+  minimaxShown = false;
+  showInfoSetsFlag = false;
+  selectedNode = null;
+  document.getElementById('node-info').textContent = 'Click any node in the tree to see details.';
+  buildAndDraw();
+}
+
+function buildAndDraw() {
+  nodeList = [];
+  // Start: Pursuer at col 2, Evader at col 3 (adjacent on 1D, row 0)
+  // Distance=1 means many more catches visible at depth 2+
+  treeRoot = buildTree(treeDepth, 0, 2, 0, 3, 1);
+  drawTree();
+}
+
+buildAndDraw();
+window.addEventListener('resize', drawTree);
+</script>
+</body>
+</html>

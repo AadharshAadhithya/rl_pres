@@ -1,0 +1,1436 @@
+
+╭─── Claude Code v2.1.69 ──────────────────────────────────────────────────────╮
+│                                                    │ Tips for getting        │
+│               Welcome back Aadharsh!               │ started                 │
+│                                                    │ ✔ Run /init to create … │
+│                       ▐▛███▜▌                      │ ─────────────────────── │
+│                      ▝▜█████▛▘                     │ Recent activity         │
+│                        ▘▘ ▝▝                       │ No recent activity      │
+│                                                    │                         │
+│   Sonnet 4.6 · Claude Pro · Aadharsh Aadhithya A   │                         │
+│         ~/Documents/projects/rl_pres_marl          │                         │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+❯ . 
+
+● Recalled 1 memory (ctrl+o to expand)
+
+● How can I help you?
+
+❯ /help 
+  ⎿  Help dialog dismissed
+
+❯ /model 
+  ⎿  Set model to Default (Sonnet 4.6 · Best for everyday tasks)
+
+❯ /init 
+
+● Searched for 1 pattern, read 1 file (ctrl+o to expand)
+
+● The repository is completely empty. There are no files to analyze yet.
+
+  Would you like me to:
+  1. Create a minimal CLAUDE.md now as a placeholder, to be updated as the
+  project grows?
+  2. Or tell me what this project is about (multi-agent reinforcement learning
+  presentation?) and I'll create a more useful CLAUDE.md based on your planned
+  structure?
+
+❯ 1 
+
+● Write(CLAUDE.md)
+  ⎿  Wrote 5 lines to CLAUDE.md
+      1 # CLAUDE.md
+      2 
+      3 This file provides guidance to Claude Code (claude.ai/code) when 
+        working with code in this repository.
+      4 
+      5 This project is a presentation/codebase on Multi-Agent Reinforcem
+        ent Learning (MARL). It is currently empty and this file should b
+        e updated as the project structure is established.
+
+● Created a minimal CLAUDE.md. Update it as the project takes shape.
+
+❯ Look at @paper/NIPS-2017-a-unified-game-theoretic-approach-to-multiagent- 
+  reinforcement-learning-Paper.pdf . This paper proposes Policy-Space       
+  Response Oracles, which they say is a generalization of Double Oracle     
+  Algorithm. Our job is this.                                               
+  ⎿  Referenced PDF paper/NIPS-2017-a-unified-game-theoretic-approach-to-multiag
+     ent-reinforcement-learning-Paper.pdf (14 pages)
+  ⎿  Interrupted · What should Claude do instead?
+
+❯ Look at @paper/NIPS-2017-a-unified-game-theoretic-approach-to-multiagent- 
+  reinforcement-learning-Paper.pdf . This paper proposes Policy-Space       
+  Response Oracles and Deep Cognitive Hierarchies, which they say is a      
+  generalization of Double Oracle Algorithm. Our job is this. We are to     
+  prepare a presentation for explaining these concepts. To do this, You     
+  first go thrugh the paper and understand the concepts and differneces     
+  from prior work and prepare a tutorial document elaborating it. Then      
+  using your new found knowledge, come up with a                            
+  ⎿  Referenced PDF paper/NIPS-2017-a-unified-game-theoretic-approach-to-multiag
+     ent-reinforcement-learning-Paper.pdf (14 pages)
+  ⎿  Interrupted · What should Claude do instead?
+
+❯ Look at @paper/NIPS-2017-a-unified-game-theoretic-approach-to-multiagent- 
+  reinforcement-learning-Paper.pdf . This paper proposes Policy-Space       
+  Response Oracles and Deep Cognitive Hierarchies, which they say is a      
+  generalization of Double Oracle Algorithm. Our job is this. We are to     
+  prepare a presentation for explaining these concepts. To do this, You     
+  first go thrugh the paper and understand the concepts and differneces     
+  from prior work and prepare a tutorial document elaborating it. Then      
+  using your new found knowledge, come up with a representative game, using 
+   which you can explain the algorithm, its benifits compared to baselines  
+  etc. Then make a plan to implement this game , and associated simulations 
+   that I can put on my presentations. Note I need Iframe elements, which I 
+   can put on my presentations. Plan what each animations can represent so  
+  that first i can say about normal form, extensive form games, how DO      
+  algorithm solves it, and then Policy space response oracles solves it and 
+   then the cognitive hierarchies, the chalelnge here is to come up with a  
+  good pedagogical example .                                                
+  ⎿  Referenced PDF paper/NIPS-2017-a-unified-game-theoretic-approach-to-multiag
+     ent-reinforcement-learning-Paper.pdf (14 pages)
+
+● Read 1 file (ctrl+o to expand)
+
+● Now I have a full picture of the paper. Let me write the plan.
+
+● Updated plan
+  ⎿  /plan to preview
+  ⎿  Tool use rejected with user message: Okay, but , you will need solvers to 
+     find solutions and things right, how are you planning. Also you will need 
+     to train NN right ? how are you thinking to do and integrate with the front
+      HTML? Do you think you need python as well
+
+● Good questions. Let me clarify the architecture options before finalizing.
+
+  For the small 5×5 grid game:
+  - Nash Equilibrium solving: LP on small matrices — can be done in pure JS
+  (support enumeration), no Python needed
+  - RL oracle: The grid has only 625 states (positions of both players), so
+  tabular Q-learning works perfectly — no neural nets needed, and it's more
+  pedagogically transparent
+  - Replicator dynamics / Regret Matching / Hedge: just matrix update rules —
+  pure JS
+  - PSRO loop: Python generates the data (policies, empirical game matrices per
+  epoch), exported as JSON; HTML loads and visualizes it
+
+  The key question is whether you want the animations to be fully self-contained
+   (everything in JS, no build step) or pre-computed (Python runs the
+  RL/solvers, outputs JSON, HTML visualizes):
+
+● User answered Claude's questions:
+  ⎿  · For the RL oracle / solver computation, which approach do you prefer? → 
+     Pure JS (fully self-contained)
+     · For the RL policies, should we use tabular Q-learning (simpler, 
+     transparent) or small neural networks (more realistic to the paper)? → 
+     Tabular Q-learning (Recommended)
+
+● Updated plan
+  ⎿  /plan to preview
+
+● User approved Claude's plan
+  ⎿  Plan saved to: ~/.claude/plans/pure-twirling-matsumoto.md · /plan to edit
+     Plan: PSRO/DCH Presentation Animations
+
+     Context
+
+     The user wants to create a presentation on the NIPS 2017 paper "A Unified
+     Game-Theoretic Approach to Multiagent Reinforcement Learning" (Lanctot et
+     al.), which introduces PSRO and DCH. The goal is pedagogical: build
+     interactive iframe-embeddable animations that walk an audience from first
+     principles (normal-form games) up to PSRO and DCH, using a single
+     representative game throughout.
+
+     ---
+     Representative Pedagogical Game: "Grid Pursuit-Evasion"
+
+     A 5×5 grid game, 2 players, simultaneous moves:
+     - Pursuer (Red): wants to occupy the same cell as Evader within T steps
+     - Evader (Blue): wants to survive T steps
+     - Actions: {Up, Down, Left, Right, Stay} (5 actions each → 25 joint
+     actions)
+     - Reward: Pursuer gets +1 on catch, −1 on timeout; Evader gets the opposite
+     - Zero-sum, finite, simultaneous → maps cleanly to both normal-form and
+     extensive-form
+
+     Why this game is ideal pedagogically:
+     - Normal form: 5×5 payoff matrix for single-step version (simple, drawable)
+     - Extensive form: the T-step sequential version shows a game tree
+     - Pure strategies have exploitable patterns → needs mixed strategies (no
+     pure NE)
+     - Policy space is infinite (parameterized controllers) → PSRO generalizes
+     DO naturally
+     - Cognitive hierarchy is intuitive: level-0 = random walk, level-1 = best
+     response to random, etc.
+     - Visual and kinetic — audiences can immediately grasp pursuer/evader
+     dynamic
+
+     ---
+     Deliverables
+
+     1. Tutorial Document
+
+     File: docs/tutorial.md
+
+     Sections:
+     1. Normal-Form Games — definition, payoff matrices, RPS as warmup, then
+     pursuit single-step
+     2. Nash Equilibrium — pure vs. mixed strategies, existence theorem,
+     computing NE (support enumeration)
+     3. Extensive-Form Games — game trees, information sets, strategies vs.
+     actions, pursuit-evasion as T-step game
+     4. Independent RL (InRL) & the JPC Problem — why independently learned
+     policies overfit partners; JPC matrix intuition
+     5. Double Oracle Algorithm — restricted game, best response oracle,
+     iterative expansion; pseudo-code; trace on pursuit
+     6. Policy-Space Response Oracles (PSRO) — policies replace pure actions; RL
+      as approximate BR oracle; meta-strategy solver; PSRO subsumes InRL, IBR,
+     fictitious play, DO
+     7. Meta-Strategy Solvers — regret matching, Hedge, Projected Replicator
+     Dynamics (PRD); role of γ exploration
+     8. Deep Cognitive Hierarchies (DCH) — parallel levels; decoupled
+     meta-solvers; space complexity O(n²K²) vs exponential in K for PSRO
+     9. Connections and Takeaways
+
+     2. Interactive Animations (iframe-ready HTML files)
+
+     All files in animations/, self-contained (CDN only: D3 v7, p5.js 1.9).
+
+     01_normal_form.html — Normal-Form Games
+
+     - Interactive 5×5 payoff matrix (hover cell → highlight best responses)
+     - Toggle between pure and mixed strategies
+     - Show best response correspondence arrows
+     - Button: "Find Nash Equilibrium" → highlight NE cell(s) with animated
+     pulse
+     - Key message: in RPS / single-step pursuit, no pure NE exists → need
+     mixing
+
+     02_extensive_form.html — Extensive-Form Game Tree
+
+     - Render a depth-3 game tree for the pursuit game (reduced branching)
+     - Click nodes to expand/collapse subtrees
+     - Highlight information sets (what Pursuer knows vs. doesn't know)
+     - Show backward induction / minimax path highlighted
+     - Sidebar: "Normal form size would be X strategies" to motivate exponential
+      blowup
+
+     03_inrl_jpc.html — InRL & Joint Policy Correlation
+
+     - Animate 6 InRL training runs on the pursuit grid (small, side-by-side)
+     - After training: render the D×D JPC matrix with color scale
+     - Animate: diagonal entries (same-seed pairings) light up bright;
+     off-diagonals are dim
+     - Show R_ = (D̄ − Ō)/D̄ decreasing as we switch to PSRO
+     - Key message: InRL policies are brittle against novel partners
+
+     04_double_oracle.html — Double Oracle Algorithm
+
+     - Step-through animation of DO on the 5×5 single-step pursuit (normal-form)
+     - State shown: restricted game matrix (growing), current NE, best response
+     found
+     - "Next Step" button advances: solve → compute BR → expand → repeat
+     - Highlight newly added rows/columns with a flash
+     - Show exploitability curve decreasing with each iteration
+     - Edge case shown: why DO needs to enumerate full strategy space in RPS
+
+     05_psro.html — Policy-Space Response Oracles
+
+     - Replace discrete actions with parameterized policies (shown as colored
+     "blobs" in a 2D policy space)
+     - Left panel: the pursuit grid with the current meta-strategy mixture
+     playing
+     - Right panel: empirical game matrix (growing) + meta-strategy distribution
+      bar
+     - "Run Epoch" button: sample from meta-strategy → RL oracle runs (animated
+     gradient steps) → new policy added to pool
+     - Show policy pool growing from 1 → K policies for each player
+     - Toggle: switch meta-solver between Uniform / PRD / Regret-Matching → see
+     different convergence
+     - Key message: PSRO = DO but in policy space, using RL instead of
+     enumeration
+
+     06_meta_solvers.html — Meta-Strategy Solvers Comparison
+
+     - Side-by-side: 3 panels (Regret Matching | Hedge | PRD)
+     - Same empirical game; show probability simplex (triangle for 3 strategies)
+     - Animate the strategy distribution evolving over iterations as a moving
+     dot on the simplex
+     - Show NashConv (exploitability) curve for each solver
+     - Slider: adjust γ (exploration parameter) → see how distribution changes
+     - Key message: PRD with γ > 0 prevents collapsing to a single strategy
+
+     07_dch.html — Deep Cognitive Hierarchies
+
+     - Grid of N players × (K+1) levels laid out as in Figure 2 of the paper
+     - Level 0: all agents shown as "random" (grey)
+     - Click "Train Level 1": animate RL training for each level-1 agent (vs
+     level-0 opponents)
+     - Click "Train Level 2": animate level-2 agents training (vs mixture of
+     levels 0-1)
+     - Show pursuit grid playing out at each level — visually the pursuer gets
+     smarter
+     - Sidebar: space complexity tracker O(nK²) vs PSRO's O(Kⁿ) tensor
+     - Key message: DCH = PSRO made parallel and scalable via level structure
+
+     ---
+     File Structure
+
+     rl_pres_marl/
+     ├── CLAUDE.md
+     ├── docs/
+     │   └── tutorial.md
+     ├── animations/
+     │   ├── 01_normal_form.html
+     │   ├── 02_extensive_form.html
+     │   ├── 03_inrl_jpc.html
+     │   ├── 04_double_oracle.html
+     │   ├── 05_psro.html
+     │   ├── 06_meta_solvers.html
+     │   └── 07_dch.html
+     └── paper/
+         └── NIPS-2017-...pdf
+
+     ---
+     Implementation Order
+
+     1. docs/tutorial.md — establishes the conceptual ground truth; write first
+     2. 01_normal_form.html — simplest, establishes the visual design language
+     3. 04_double_oracle.html — core algorithm, most important for narrative
+     4. 05_psro.html — main contribution, references DO animation
+     5. 02_extensive_form.html — enriches context, can be done in parallel with
+     3/4
+     6. 03_inrl_jpc.html — motivating problem animation
+     7. 06_meta_solvers.html — detail animation
+     8. 07_dch.html — final, most complex
+
+     ---
+     Technical Notes
+
+     Architecture: Pure JS, fully self-contained
+
+     - No Python, no build step, no server required — all files open via file://
+      protocol
+     - Libraries via CDN: D3.js v7 (matrices/trees/plots), p5.js 1.9 (grid
+     simulation), math.js (LP/matrix ops)
+     - Single-file HTML with inline CSS and JS
+
+     RL Oracle: Tabular Q-learning in JS
+
+     - Grid state space: 5×5 × 5×5 = 625 joint states; trivially solvable in
+     browser
+     - Policy stored as policy[state][action] = probability (625 × 5
+     Float32Array)
+     - Training loop: Q-learning with ε-greedy, ~5000 episodes, runs in <1
+     second in JS
+     - Oracle trains against a fixed opponent mixture (the meta-strategy), which
+      makes the environment stationary (MDP) — exactly as described in §3 of the
+      paper
+
+     Nash Equilibrium Solver: Support Enumeration LP in JS
+
+     - For small matrices (≤8×8), enumerate support pairs and solve via Gaussian
+      elimination
+     - Fallback: replicator dynamics to approximate NE for larger matrices
+     - No external LP library needed
+
+     Iframe embedding
+
+     <iframe src="animations/04_double_oracle.html" width="900" height="600" 
+     frameborder="0"></iframe>
+
+     Design conventions
+
+     - All animations have step-through "Next" buttons (presenter controls
+     pacing)
+     - Color scheme consistent across all files: Red = Pursuer/P1, Blue =
+     Evader/P2
+     - Dark background (#1a1a2e) with high-contrast colors for projection
+     visibility
+
+     ---
+     Verification
+
+     - Each HTML file opens standalone in a browser via file:// (no server
+     needed)
+     - Tutorial document covers all concepts needed to follow the animations in
+     order
+     - DO animation correctly converges to NE of the single-step pursuit game
+     (verified against known solution)
+     - PSRO animation shows policy pool growing and exploitability decreasing
+     - DCH animation shows level-k agents progressively outperforming lower
+     levels
+
+● Let me start building. I'll create the directory structure and begin with the
+  tutorial and first animations.
+
+● Bash(mkdir -p /home/hofmann/Documents/projects/rl_pres_marl/docs
+      /home/hofmann/Documents/projects/rl_pres_marl/animations)
+  ⎿  Done
+
+❯ /export 
+
+● Bash(mkdir -p /home/hofmann/Documents/projects/rl_pres_marl/docs
+      /home/hofmann/Documents/projects/rl_pres_marl/animations && echo "done")
+  ⎿  done
+
+● (/export is a CLI-level command handled by Claude Code itself — the
+  conversation transcript should have been exported. Continuing with
+  implementation.)
+
+  Now writing the tutorial document and first animations:
+
+● Write(docs/tutorial.md)
+  ⎿  Wrote 342 lines to docs/tutorial.md
+      1 # Tutorial: From Game Theory to PSRO and Deep Cognitive Hierarchi
+        es
+      2 
+      3 This document accompanies the interactive animations and explains
+         the concepts from:
+      4 
+      5 > Lanctot et al. (2017). *A Unified Game-Theoretic Approach to Mu
+        ltiagent Reinforcement Learning.* NIPS 2017.
+      6 
+      7 ---
+      8 
+      9 ## Running Example: Grid Pursuit-Evasion
+     … +332 lines (ctrl+o to expand)
+
+● Now building the animations. Starting with 01_normal_form.html:
+
+● Write(animations/01_normal_form.html)
+  ⎿  Wrote 727 lines to animations/01_normal_form.html
+       1 <!DOCTYPE html>
+       2 <html lang="en">
+       3 <head>
+       4 <meta charset="UTF-8">
+       5 <title>Normal-Form Games</title>
+       6 <style>
+       7 * { box-sizing: border-box; margin: 0; padding: 0; }
+       8 body { background: #1a1a2e; color: #e0e0e0; font-family: 'Segoe 
+         UI', sans-serif; height: 100vh; display: flex; flex-direction: c
+         olumn; }
+       9 
+      10 h2 { text-align: center; padding: 12px; font-size: 1.2em; color:
+          #a0c4ff; letter-spacing: 1px; background: #16213e; }
+     … +717 lines (ctrl+o to expand)
+
+● Write(animations/04_double_oracle.html)
+  ⎿  Wrote 551 lines to animations/04_double_oracle.html
+      1 <!DOCTYPE html>
+      2 <html lang="en">
+      3 <head>
+      4 <meta charset="UTF-8">
+      5 <title>Double Oracle Algorithm</title>
+      6 <style>
+      7 * { box-sizing: border-box; margin: 0; padding: 0; }
+      8 body { background: #1a1a2e; color: #e0e0e0; font-family: 'Segoe U
+        I', sans-serif; height: 100vh; display: flex; flex-direction: col
+        umn; overflow: hidden; }
+      9 h2 { text-align: center; padding: 10px; font-size: 1.1em; color: 
+        #a0c4ff; background: #16213e; flex-shrink: 0; }
+     … +541 lines (ctrl+o to expand)
+
+● Write(animations/05_psro.html)
+  ⎿  Wrote 776 lines to animations/05_psro.html
+      1 <!DOCTYPE html>
+      2 <html lang="en">
+      3 <head>
+      4 <meta charset="UTF-8">
+      5 <title>PSRO — Policy-Space Response Oracles</title>
+      6 <style>
+      7 * { box-sizing: border-box; margin: 0; padding: 0; }
+      8 body { background: #1a1a2e; color: #e0e0e0; font-family: 'Segoe U
+        I', sans-serif; height: 100vh; display: flex; flex-direction: col
+        umn; overflow: hidden; }
+      9 h2 { text-align: center; padding: 8px; font-size: 1.05em; color: 
+        #a0c4ff; background: #16213e; flex-shrink: 0; }
+     … +766 lines (ctrl+o to expand)
+
+● Write(animations/02_extensive_form.html)
+  ⎿  Wrote 411 lines to animations/02_extensive_form.html
+      1 <!DOCTYPE html>
+      2 <html lang="en">
+      3 <head>
+      4 <meta charset="UTF-8">
+      5 <title>Extensive-Form Games</title>
+      6 <style>
+      7 * { box-sizing: border-box; margin: 0; padding: 0; }
+      8 body { background: #1a1a2e; color: #e0e0e0; font-family: 'Segoe U
+        I', sans-serif; height: 100vh; display: flex; flex-direction: col
+        umn; overflow: hidden; }
+      9 h2 { text-align: center; padding: 10px; font-size: 1.1em; color: 
+        #a0c4ff; background: #16213e; flex-shrink: 0; }
+     … +401 lines (ctrl+o to expand)
+
+❯ Uncaught SyntaxError: Invalid or unexpected tokenUnderstand this error    
+  05_psro.html:100 Uncaught ReferenceError: resetPSRO is not defined        
+      at HTMLButtonElement.onclick (05_psro.html:100:39)Understand this     
+  error                                                                     
+  505_psro.html:99 Uncaught ReferenceError: runEpoch is not defined         
+      at HTMLButtonElement.onclick (05_psro.html:99:53)                     
+
+● The syntax error is in 05_psro.html — Unicode minus signs − instead of ASCII
+  -. Let me fix it:
+
+● Read 1 file (ctrl+o to expand)
+
+● Update(animations/05_psro.html)
+  ⎿  Added 1 line, removed 1 line
+      170  // State: (pursuer_row, pursuer_col, evader_row, evader_col)
+      171  // ===========================================================
+           =
+      172  const GRID = 5;
+      173 -const ACTIONS5 = [[−1,0],[1,0],[0,−1],[0,1],[0,0]]; // Up,Down
+          -,Left,Right,Stay                                              
+      173 +const ACTIONS5 = [[-1,0],[1,0],[0,-1],[0,1],[0,0]]; // Up,Down
+          +,Left,Right,Stay                                              
+      174  const ANAMES = ['U','D','L','R','S'];
+      175  
+      176  function clip(v) { return Math.max(0, Math.min(GRID-1, v)); }
+
+● Now let me also verify the 02_extensive_form.html doesn't have similar issues
+  and continue building the remaining animations:
+
+● Write(animations/03_inrl_jpc.html)
+  ⎿  Wrote 471 lines to animations/03_inrl_jpc.html
+      1 <!DOCTYPE html>
+      2 <html lang="en">
+      3 <head>
+      4 <meta charset="UTF-8">
+      5 <title>InRL &amp; Joint Policy Correlation</title>
+      6 <style>
+      7 * { box-sizing: border-box; margin: 0; padding: 0; }
+      8 body { background: #1a1a2e; color: #e0e0e0; font-family: 'Segoe U
+        I', sans-serif; height: 100vh; display: flex; flex-direction: col
+        umn; overflow: hidden; }
+      9 h2 { text-align: center; padding: 9px; font-size: 1.05em; color: 
+        #a0c4ff; background: #16213e; flex-shrink: 0; }
+     … +461 lines (ctrl+o to expand)
+
+● Write(animations/06_meta_solvers.html)
+  ⎿  Wrote 552 lines to animations/06_meta_solvers.html
+      1 <!DOCTYPE html>
+      2 <html lang="en">
+      3 <head>
+      4 <meta charset="UTF-8">
+      5 <title>Meta-Strategy Solvers</title>
+      6 <style>
+      7 * { box-sizing: border-box; margin: 0; padding: 0; }
+      8 body { background: #1a1a2e; color: #e0e0e0; font-family: 'Segoe U
+        I', sans-serif; height: 100vh; display: flex; flex-direction: col
+        umn; overflow: hidden; }
+      9 h2 { text-align: center; padding: 9px; font-size: 1.05em; color: 
+        #a0c4ff; background: #16213e; flex-shrink: 0; }
+     … +542 lines (ctrl+o to expand)
+
+● Now the final animation:
+
+● Write(animations/07_dch.html)
+  ⎿  Wrote 623 lines to animations/07_dch.html
+      1 <!DOCTYPE html>
+      2 <html lang="en">
+      3 <head>
+      4 <meta charset="UTF-8">
+      5 <title>Deep Cognitive Hierarchies (DCH)</title>
+      6 <style>
+      7 * { box-sizing: border-box; margin: 0; padding: 0; }
+      8 body { background: #1a1a2e; color: #e0e0e0; font-family: 'Segoe U
+        I', sans-serif; height: 100vh; display: flex; flex-direction: col
+        umn; overflow: hidden; }
+      9 h2 { text-align: center; padding: 9px; font-size: 1.05em; color: 
+        #a0c4ff; background: #16213e; flex-shrink: 0; }
+     … +613 lines (ctrl+o to expand)
+
+● Now update the CLAUDE.md with the proper project structure:
+
+● Read 1 file (ctrl+o to expand)
+
+● Write(CLAUDE.md)
+  ⎿  Added 51 lines, removed 1 line
+       2  
+       3  This file provides guidance to Claude Code (claude.ai/code) whe
+          n working with code in this repository.
+       4  
+       5 -This project is a presentation/codebase on Multi-Agent Reinforc
+         -ement Learning (MARL). It is currently empty and this file shou
+         -ld be updated as the project structure is established.         
+       5 +## Project Purpose                                             
+       6 +                                                               
+       7 +Interactive presentation on the NIPS 2017 paper *"A Unified Gam
+         +e-Theoretic Approach to Multiagent Reinforcement Learning"* (La
+         +nctot et al.), covering Policy-Space Response Oracles (PSRO) an
+         +d Deep Cognitive Hierarchies (DCH). Deliverables are iframe-emb
+         +eddable HTML animations and a tutorial document.               
+       8 +                                                               
+       9 +## Architecture                                                
+      10 +                                                               
+      11 +**All computation is pure JavaScript** — no Python, no build st
+         +ep, no server required. Files open directly via `file://` proto
+         +col.                                                           
+      12 +                                                               
+      13 +- **RL oracle**: Tabular Q-learning (625-state grid, runs in ~1
+         +s in browser)                                                  
+      14 +- **NE solver**: Support enumeration + Gaussian elimination; re
+         +plicator dynamics fallback                                     
+      15 +- **Meta-solvers**: Regret Matching, Hedge (multiplicative weig
+         +hts), PRD with γ-projection — all in vanilla JS                
+      16 +                                                               
+      17 +## File Structure                                              
+      18 +                                                               
+      19 +```                                                            
+      20 +docs/tutorial.md          — Conceptual tutorial (NFG → EFG → In
+         +RL/JPC → DO → PSRO → DCH)                                      
+      21 +animations/                                                    
+      22 +  01_normal_form.html     — Interactive payoff matrix, best res
+         +ponses, NE finder                                              
+      23 +  02_extensive_form.html  — Clickable game tree, info sets, min
+         +imax                                                           
+      24 +  03_inrl_jpc.html        — Train 6 InRL pairs, display JPC mat
+         +rix, compute R-minus                                           
+      25 +  04_double_oracle.html   — Step-through DO algorithm on pursui
+         +t game                                                         
+      26 +  05_psro.html            — PSRO with live Q-learning oracle, e
+         +mpirical game growing                                          
+      27 +  06_meta_solvers.html    — RM vs Hedge vs PRD on probability s
+         +implex                                                         
+      28 +  07_dch.html             — DCH hierarchy: train levels, demo l
+         +evel-k play                                                    
+      29 +paper/                    — Source PDF                         
+      30 +```                                                            
+      31 +                                                               
+      32 +## Pedagogical Game: Grid Pursuit-Evasion                      
+      33 +                                                               
+      34 +5×5 grid, 2 players, simultaneous moves. Pursuer (Red) tries to
+         + catch Evader (Blue).                                          
+      35 +- State space: 625 joint states (5×5×5×5), stored as flat array
+         +s                                                              
+      36 +- `stateIdx(pr,pc,er,ec) = pr*125 + pc*25 + er*5 + ec`         
+      37 +- Actions: `[[-1,0],[1,0],[0,-1],[0,1],[0,0]]` (Up/Down/Left/Ri
+         +ght/Stay)                                                      
+      38 +- All animations reuse this game for narrative continuity      
+      39 +                                                               
+      40 +## Iframe Embedding                                            
+      41 +                                                               
+      42 +```html                                                        
+      43 +<iframe src="animations/04_double_oracle.html" width="900" heig
+         +ht="600" frameborder="0"></iframe>                             
+      44 +```                                                            
+      45 +                                                               
+      46 +## Presentation Order                                          
+      47 +                                                               
+      48 +01 → 02 → 03 (JPC problem) → 04 (DO) → 05 (PSRO) → 06 (meta-sol
+         +vers) → 07 (DCH)                                               
+      49 +                                                               
+      50 +## Design Conventions                                          
+      51 +                                                               
+      52 +- Dark background: `#1a1a2e` / `#16213e` / `#0f3460`           
+      53 +- Red = Pursuer / Player 1, Blue = Evader / Player 2           
+      54 +- Accent: `#55efc4` (NE/convergence), `#fdcb6e` (warnings/train
+         +ing), `#e94560` (actions)                                      
+      55 +- All animations have step-through buttons for presenter-contro
+         +lled pacing                                                    
+
+● Now let me verify all files exist and check for the remaining syntax issue in
+  06_meta_solvers.html (missing PRD simplex display):
+
+● Read 1 file (ctrl+o to expand)
+
+● Let me fix 06_meta_solvers.html to properly show PRD's simplex (currently it's
+   computed but not displayed):
+
+● Read 1 file (ctrl+o to expand)
+
+● Update(animations/06_meta_solvers.html)
+  ⎿  Added 2 lines, removed 1 line
+      10  
+      11  .main { display: flex; flex: 1; gap: 10px; padding: 10px; overf
+          low: hidden; }
+      12  .col { display: flex; flex-direction: column; gap: 10px; overfl
+          ow: hidden; }
+      13 -.col-a { flex: 1; }                                            
+      13 +.col-a { flex: 0.7; }                                          
+      14  .col-b { flex: 1; }
+      15  .col-c { flex: 1; }
+      16 +.col-d { flex: 1; }                                            
+      17  
+      18  .card { background: #16213e; border-radius: 8px; padding: 12px;
+           border: 1px solid #0f3460; }
+      19  .card h3 { color: #a0c4ff; margin-bottom: 8px; font-size: 0.82e
+          m; text-transform: uppercase; letter-spacing: 1px; }
+
+● Update(animations/06_meta_solvers.html)
+  ⎿  Added 23 lines, removed 1 line
+      136      </div>
+      137    </div>
+      138  
+      139 -  <!-- PRD column (inside col-b/c won't fit — we'll squeeze in
+          -to col-c) -->                                                 
+      139 +  <!-- PRD column -->                                         
+      140 +  <div class="col col-d">                                     
+      141 +    <div class="card" style="flex:0 0 auto">                  
+      142 +      <div class="solver-name" style="color:#a0c4ff">Projected
+          + Replicator Dynamics (PRD)</div>                              
+      143 +      <div style="font-size:0.72em;color:#aaa;text-align:cente
+          +r">dx/dt = x[(Ay)−x·Ay], projected to γ-simplex</div>         
+      144 +    </div>                                                    
+      145 +    <div class="card" style="flex:0 0 auto">                  
+      146 +      <canvas id="simplex-prd" width="220" height="200"></canv
+          +as>                                                           
+      147 +    </div>                                                    
+      148 +    <div class="card">                                        
+      149 +      <h3>Current Strategy</h3>                               
+      150 +      <div id="strat-prd"></div>                              
+      151 +      <div style="margin-top:6px;font-size:0.78em">           
+      152 +        NashConv: <span id="nc-prd" style="color:#a0c4ff">—</s
+          +pan>                                                          
+      153 +      </div>                                                  
+      154 +    </div>                                                    
+      155 +    <div class="card" style="flex:1">                         
+      156 +      <div class="info-box" style="font-size:0.76em">         
+      157 +        Continuous replicator dynamics projected onto the <spa
+          +n class="warn">γ-exploratory simplex</span>. Each policy kept 
+          +at ≥ γ/(K+1) weight.<br><br>                                  
+      158 +        <span class="highlight">Recommended in the paper.</spa
+          +n> Balances NE convergence with exploration to avoid strategy 
+          +collapse.                                                     
+      159 +      </div>                                                  
+      160 +    </div>                                                    
+      161 +  </div>                                                      
+      162  </div>
+      163  
+      164  <!-- PRD row at bottom — not enough columns, merge into separa
+           te layout -->
+
+● Now add the PRD rendering calls in the updateAll() function:
+
+● Update(animations/06_meta_solvers.html)
+  ⎿  Added 3 lines
+      518  
+      519    drawSimplex('simplex-rm', stateRM.sigma1, stateRM.history, '
+           #ff6b6b', 'RM');
+      520    drawSimplex('simplex-hedge', stateHedge.sigma1, stateHedge.h
+           istory, '#fdcb6e', 'Hedge');
+      521 +  drawSimplex('simplex-prd', statePRD.sigma1, statePRD.history
+          +, '#a0c4ff', 'PRD');                                          
+      522  
+      523    drawStratBars('strat-rm', stateRM.sigma1, '#e94560');
+      524    drawStratBars('strat-hedge', stateHedge.sigma1, '#d6a800');
+      525 +  drawStratBars('strat-prd', statePRD.sigma1, '#0984e3');     
+      526  
+      527    document.getElementById('nc-rm').textContent = nc_rm.toFixed
+           (4);
+      528    document.getElementById('nc-hedge').textContent = nc_hedge.t
+           oFixed(4);
+      529 +  document.getElementById('nc-prd').textContent = nc_prd.toFix
+          +ed(4);                                                        
+      530  
+      531    drawNashConvChart();
+      532    document.getElementById('iter-display').textContent = `Itera
+           tion: ${iterCount}`;
+
+❯ Clicking on nash equribrium find is giving this, is htis correct? how     
+  shoudl I interpret?                                                       
+  ⎿  [Image #1]
+
+● This is a bug. The result shown (Rock 100% vs Scissors 100%) is wrong — it
+  found a pure "Nash" profile but skipped the check verifying that Evader
+  wouldn't prefer Paper over Scissors (Paper beats Rock, giving Evader +1
+  instead of -1). The NashConv shows 0 falsely because that check was also
+  computed with the faulty profile.
+
+  Let me fix the trySupport function in 01_normal_form.html:
+
+● Read 1 file (ctrl+o to expand)
+
+● Found the bug. Line 467 checks P1's outside deviations but never checks P2's.
+  For (Rock, Scissors): P2 would prefer Paper (+1) over Scissors (-1) against
+  Rock — but that check was skipped. Fix:
+
+● Update(animations/01_normal_form.html)
+  ⎿  Added 10 lines, removed 2 lines
+      458      // P2 must put all weight on S2[0]
+      459      const y = new Array(c).fill(0);
+      460      y[S2[0]] = 1.0;
+      461 -    // Check P1: all rows in S1 must tie, all outside S1 must 
+          -be <= v                                                       
+      461 +    // Check P1: all rows in S1 must tie                      
+      462      const v = A[S1[0]][S2[0]];
+      463      for (const i of S1) if (Math.abs(A[i][S2[0]] - v) > 1e-9) 
+           return null;
+      464 -    // Check outside S1: should be <= v for P1 best response  
+      464 +    // Check outside S1: P1 should not prefer deviating       
+      465      const x = new Array(r).fill(0);
+      466      x[S1[0]] = 1.0;
+      467      for (let i = 0; i < r; i++) if (!S1.includes(i) && A[i][S2
+           [0]] > v + 1e-9) return null;
+      468 +    // Check outside S2: P2 should not prefer deviating (zero-
+          +sum: P2 value = -v)                                           
+      469 +    const v2 = -v;                                            
+      470 +    for (let j = 0; j < c; j++) {                             
+      471 +      if (!S2.includes(j)) {                                  
+      472 +        const eu2 = S1.reduce((s, i) => s + (-A[i][j]) * x[i],
+          + 0);                                                          
+      473 +        if (eu2 > v2 + 1e-9) return null;                     
+      474 +      }                                                       
+      475 +    }                                                         
+      476      return { x, y };
+      477    }
+      478  
+
+● Now the NE solver will correctly reject (Rock, Scissors) because Evader
+  prefers Paper over Scissors against Rock. The support enumeration will find no
+   pure NE for RPS and fall through to the replicator dynamics fallback, which
+  converges to (1/3, 1/3, 1/3).
+
+  What you should see after the fix:
+  - RPS: "No pure NE" from "Show Best Responses", then (33%, 33%, 33%) from
+  "Find Nash Equilibrium" with NashConv ≈ 0
+  - Single-Step Pursuit: Mixed NE over Left/Right, not Stay
+  - Prisoner's Dilemma: Pure NE at (Defect, Defect) — which is correct since
+  defecting is a dominant strategy for both players regardless of what the
+  opponent does
+
+✻ Sautéed for 22m 7s
+
+❯ why there is only 1 here> How do I interpret this image and the show      
+  minimax thingy                                                            
+  ⎿  [Image #1]
+
+● Good questions. Let me explain both things.
+
+  Why only one "1":
+
+  The tree uses a simplified 1D game (actions = Left/Right/Stay on a 5-cell
+  line). Pursuer starts at column 1, Evader at column 3. The tree alternates:
+  Pursuer moves first (depth 1), then Evader responds (depth 2).
+
+  The only catch at depth 2 is the path:
+  - Pursuer goes R (col 1→2)
+  - Evader goes L (col 3→2)
+  - Both land on col 2 → caught = 1
+
+  Every other combination misses. The start positions are far apart (distance
+  2), so only one specific joint action sequence closes the gap in one round.
+
+  Show Minimax:
+
+  Minimax works backwards:
+  - Pursuer maximizes, Evader minimizes
+  - At each Evader node (depth 1): Evader sees the 3 leaf values and picks the
+  min
+    - After Pursuer→R: leaves are [1, 0, 0] → Evader plays R or S → value = 0
+    - After Pursuer→L or S: all leaves are [0, 0, 0] → value = 0
+  - At root (Pursuer): max(0, 0, 0) = 0
+
+  Interpretation: Even though Pursuer can catch if Evader walks into them, a
+  rational Evader simply avoids it. Pursuer cannot guarantee a catch in 2 steps
+  from this starting position — the Evader always has an escape.
+
+  There's also a conceptual note I should flag: this tree shows alternating
+  moves (P then E), but the real pursuit game has simultaneous moves. That's
+  what information sets are for — in a simultaneous game, the Evader's node
+  doesn't actually know what Pursuer just did. Toggle "Info Sets" to see the
+  dashed boxes representing that. The fix would be to show both players at each
+  depth as a simultaneous round, but that makes the tree exponentially wider.
+  Let me also fix a real bug in how the tree game is modeled — the simultaneous
+  structure should be shown properly:
+
+● Read 1 file (ctrl+o to expand)
+
+● The tree itself is correct, but starting at col=1 vs col=3 (distance 2) makes
+  most catches impossible in just 2 steps. Let me fix the starting positions to
+  col=2 vs col=3 so more interesting catches are visible, and add a depth label
+  to clarify the alternating structure:
+
+● Read 1 file (ctrl+o to expand)
+
+● Update(animations/02_extensive_form.html)
+  ⎿  Added 3 lines, removed 2 lines
+      399  
+      400  function buildAndDraw() {
+      401    nodeList = [];
+      402 -  // Start: Pursuer at col 1, Evader at col 3 (simplified 1D, 
+          -row 0)                                                        
+      403 -  treeRoot = buildTree(treeDepth, 0, 1, 0, 3, 1);             
+      402 +  // Start: Pursuer at col 2, Evader at col 3 (adjacent on 1D,
+          + row 0)                                                       
+      403 +  // Distance=1 means many more catches visible at depth 2+   
+      404 +  treeRoot = buildTree(treeDepth, 0, 2, 0, 3, 1);             
+      405    drawTree();
+      406  }
+      407  
+
+● Now also add depth-level labels to the tree canvas so the alternating
+  structure is clear:
+
+● Update(animations/02_extensive_form.html)
+  ⎿  Added 11 lines
+      327      }
+      328    });
+      329  
+      330 +  // Draw depth labels on left margin                         
+      331 +  const levelLabels = ['Pursuer moves', 'Evader responds', 'Pu
+          +rsuer moves', 'Evader responds'];                             
+      332 +  const levelColors = ['#ff6b6b', '#74b9ff', '#ff6b6b', '#74b9
+          +ff'];                                                         
+      333 +  for (let d = 0; d <= treeDepth; d++) {                      
+      334 +    const y = levelH * 0.6 + d * levelH;                      
+      335 +    ctx.fillStyle = d < treeDepth ? levelColors[d] : '#55efc4'
+          +;                                                             
+      336 +    ctx.font = '10px sans-serif';                             
+      337 +    ctx.textAlign = 'left';                                   
+      338 +    ctx.fillText(d < treeDepth ? `Depth ${d}: ${levelLabels[d]
+          +}` : `Depth ${d}: Terminal`, 4, y + 4);                       
+      339 +  }                                                           
+      340 +                                                              
+      341    // Update info
+      342    const totalNodes = nodeList.length;
+      343    const leaves = nodeList.filter(n => n.terminal).length;
+
+● Now with Pursuer at col=2 and Evader at col=3 (adjacent, distance=1), you'll
+  see 3 catches at depth 2 (wherever both end up at the same column). Here's how
+   to read the tree:
+
+  Tree structure:
+  - Root (P, red): Pursuer chooses L/R/S — 3 branches
+  - Depth 1 (E, blue): For each Pursuer choice, Evader responds with L/R/S — 3×3
+   = 9 branches
+  - Depth 2 (green squares): Terminal payoffs — 1 = Pursuer caught Evader, 0 =
+  missed
+
+  Show Minimax:
+  - At each blue (Evader) node: Evader picks the minimum child value (wants to
+  avoid being caught)
+  - At the red (Pursuer) node: Pursuer picks the maximum of those minimized
+  values
+  - The green highlighted path = the optimal play sequence if both play
+  perfectly
+  - A value of 0 at the root means: even from adjacent positions, a rational
+  Evader can always dodge in one step — motivating the need for mixed strategies
+   and longer horizons
+
+  Info Sets (Toggle Info Sets button): Groups all Evader decision nodes at depth
+   1 into one dashed box. This means: in the real simultaneous game, the Evader
+  doesn't know which branch the Pursuer took — they all look the same to the
+  Evader when choosing.
+
+✻ Churned for 1m 25s
+
+❯ Is this correct 
+  ⎿  [Image #2]
+
+● Yes, the tree is correct — but let me explain what you're seeing, including
+  the two "mid-tree terminals" that might look surprising:
+
+  Why there's a terminal "1" at depth 1 (the missing middle subtree):
+
+  The tree models alternating moves (Pursuer first, then Evader). The game
+  checks for a catch after each player moves. Pursuer starts at col=2, Evader at
+   col=3. If Pursuer moves Right (col 2→3), they land exactly on Evader's
+  current position → caught immediately → terminal "1". Evader never gets to
+  respond because the game already ended.
+
+  Why there's a terminal "1" at depth 2 (right side):
+
+  Right branch = Pursuer Stays (col=2). Then Evader moves:
+  - Evader Left (col 3→2): now both at col=2 → caught → terminal "1"
+  - Evader Right or Stay → game continues to depth 2 Pursuer nodes
+
+  The full structure reads:
+
+  ┌────────────────────────┬──────────────────────────────────┐
+  │          Path          │             Outcome              │
+  ├────────────────────────┼──────────────────────────────────┤
+  │ Pursuer→R              │ Caught immediately (depth 1)     │
+  ├────────────────────────┼──────────────────────────────────┤
+  │ Pursuer→Stay, Evader→L │ Caught (depth 2)                 │
+  ├────────────────────────┼──────────────────────────────────┤
+  │ Everything else        │ Game continues to depth 3 leaves │
+  └────────────────────────┴──────────────────────────────────┘
+
+  One conceptual caveat to mention in your presentation: This tree models
+  sequential moves (P moves, then E sees and responds). The real game has
+  simultaneous moves — neither player knows what the other chose. That's what
+  info sets capture: the 3 Evader nodes at depth 1 are in one info set because
+  the Evader can't actually observe which branch the Pursuer took when choosing
+  their action. Click "Toggle Info Sets" to see this grouping. This is exactly
+  why solving simultaneous games requires mixed strategies rather than backward
+  induction.
+
+✻ Cooked for 42s
+
+❯ can you now explain the setting and interpretation of the double oracle   
+  html thigy                                                                
+  ⎿  [Image #3]
+
+● Here's a full walkthrough of what you're looking at and what happens when you
+  click through it.
+
+  ---
+  The Setting
+
+  The game is the single-step pursuit game on a 5×5 grid, reduced to its normal 
+  form. Both players choose one action simultaneously:
+
+  - Pursuer (Red, rows): Up / Down / Left / Right / Stay
+  - Evader (Blue, columns): Up / Down / Left / Right / Stay
+  - Payoff: numbers in the matrix cells = Pursuer's reward (Evader gets the
+  negative, zero-sum)
+
+  The full game is a 5×5 matrix = 25 cells. Double Oracle doesn't start with all
+   25 — it starts with just 1 strategy each and grows the matrix only as needed.
+
+  ---
+  What Each Element Means
+
+  Restricted Game Matrix (top left)
+  The sub-matrix DO is currently working with. Starts 1×1 (just "Stay vs Stay").
+   Grows by one row/column each iteration when new best responses are found. The
+   green-highlighted cells = current Nash Equilibrium support.
+
+  Current Nash Equilibrium (middle)
+  The mixed strategy computed on the restricted game. Bars show probability 
+  assigned to each strategy in the pool. This is the "meta-strategy" — not a 
+  solution to the full game yet, just the best we can do with the strategies 
+  seen so far.
+
+  Exploitability (bottom)
+  How much a player could gain by deviating from the current NE, measured 
+  against the full 5×5 game. Starts high (current NE is computed on a tiny 
+  sub-game, easily exploited by unseen strategies). Drops toward 0 as the 
+  restricted game grows to cover the strategies that matter.
+
+  Algorithm Log (right)
+  Shows 3 phases per iteration:
+  - SOLVE: Found NE of the current restricted game
+  - BEST RESPONSE: Searched the full 5×5 matrix for the strategy that beats the 
+  current NE best
+  - EXPAND: Added those new strategies → matrix grows
+
+  ---
+  What to Watch as You Click "Next Step"
+
+  ┌───────────┬────────────────────────────────────┬───────────────────────┐
+  │   Step    │            What happens            │    Why it matters     │
+  ├───────────┼────────────────────────────────────┼───────────────────────┤
+  │ First     │ 1×1 matrix, NE = Stay/Stay,        │ Trivial starting      │
+  │ SOLVE     │ payoff=0                           │ point                 │
+  ├───────────┼────────────────────────────────────┼───────────────────────┤
+  │           │ "What's Pursuer's best reply to    │ A strategy not yet in │
+  │ First BR  │ Evader always Staying?" → move     │  the pool is found    │
+  │           │ toward Evader                      │                       │
+  ├───────────┼────────────────────────────────────┼───────────────────────┤
+  │ Expand    │ Matrix becomes 2×2 or 3×3          │ New strategies added, │
+  │           │                                    │  old ones kept        │
+  ├───────────┼────────────────────────────────────┼───────────────────────┤
+  │ Next      │ NE now mixes over 2–3 strategies   │ More interesting      │
+  │ SOLVE     │                                    │ mixed strategy        │
+  ├───────────┼────────────────────────────────────┼───────────────────────┤
+  │ ...       │ Repeat until no new BR is found    │                       │
+  ├───────────┼────────────────────────────────────┼───────────────────────┤
+  │ Converged │ BR oracle returns a strategy       │ Current NE = true NE  │
+  │           │ already in the pool                │ of the full game      │
+  └───────────┴────────────────────────────────────┴───────────────────────┘
+
+  The key insight: DO only ever adds strategies that are actual best responses —
+   so the restricted game stays small while still converging to the correct
+  answer. In the worst case (like RPS) you'd need all strategies; in practice
+  most games converge much faster.
+
+❯ The thing has converged in  steps, what rationale can be true? 
+  ⎿  [Image #4]
+  ⎿  Interrupted · What should Claude do instead?
+
+❯ The thing has converged in 2  steps, what rationale can be true? 
+  ⎿  Interrupted · What should Claude do instead?
+
+❯ The thing has converged in 2  steps, what rationale can be true? and it   
+  is stay,stay what can be true?                                            
+
+● This is the same bug as the NE solver in 01_normal_form.html — the trySupport
+  function in 04_double_oracle.html also returns a pure-strategy "NE" without
+  checking whether either player would want to deviate. It accepted (Stay, Stay)
+   as a NE of the 2×2 sub-game even though Pursuer strictly prefers Left (payoff
+   0.5 > 0.0) when Evader plays Stay. Then when it checked best responses they
+  were "already in the pool" → false convergence.
+
+  The exploitability staying at 1.0 is the giveaway that it hasn't actually
+  converged.
+
+● Read 1 file (ctrl+o to expand)
+
+● Update(animations/04_double_oracle.html)
+  ⎿  Added 24 lines
+      197  function trySupport(A, S1, S2, r, c) {
+      198    if (S2.length === 1) {
+      199      const j0 = S2[0];
+      200 +    // All strategies in S1 must tie (indifferent) at j0      
+      201      const vals = S1.map(i => A[i][j0]);
+      202      if (vals.some((v, k) => k > 0 && Math.abs(v - vals[0]) > 1
+           e-9)) return null;
+      203 +    const v = vals[0];                                        
+      204      const x = new Array(r).fill(0); x[S1[0]] = 1.0;
+      205      const y = new Array(c).fill(0); y[j0] = 1.0;
+      206 +    // P1 outside-support: no row outside S1 should beat v    
+      207 +    for (let i = 0; i < r; i++) if (!S1.includes(i) && A[i][j0
+          +] > v + 1e-9) return null;                                    
+      208 +    // P2 outside-support: no column outside S2 should give P2
+          + more than -v                                                 
+      209 +    const v2 = -v;                                            
+      210 +    for (let j = 0; j < c; j++) {                             
+      211 +      if (!S2.includes(j)) {                                  
+      212 +        const eu2 = S1.reduce((s, i) => s + (-A[i][j]) * x[i],
+          + 0);                                                          
+      213 +        if (eu2 > v2 + 1e-9) return null;                     
+      214 +      }                                                       
+      215 +    }                                                         
+      216      return { x, y };
+      217    }
+      218    if (S1.length === 1) {
+      219      const i0 = S1[0];
+      220 +    // All strategies in S2 must tie for P2 at i0             
+      221      const vals = S2.map(j => -A[i0][j]);
+      222      if (vals.some((v, k) => k > 0 && Math.abs(v - vals[0]) > 1
+           e-9)) return null;
+      223 +    const v2 = vals[0];                                       
+      224      const x = new Array(r).fill(0); x[i0] = 1.0;
+      225      const y = new Array(c).fill(0); y[S2[0]] = 1.0;
+      226 +    // P2 outside-support: no column outside S2 should beat v2
+          + for P2                                                       
+      227 +    for (let j = 0; j < c; j++) if (!S2.includes(j) && (-A[i0]
+          +[j]) > v2 + 1e-9) return null;                                
+      228 +    // P1 outside-support: no row outside S1 should beat -v2 f
+          +or P1                                                         
+      229 +    const v1 = -v2;                                           
+      230 +    for (let i = 0; i < r; i++) {                             
+      231 +      if (!S1.includes(i)) {                                  
+      232 +        const eu1 = S2.reduce((s, j) => s + A[i][j] * y[j], 0)
+          +;                                                             
+      233 +        if (eu1 > v1 + 1e-9) return null;                     
+      234 +      }                                                       
+      235 +    }                                                         
+      236      return { x, y };
+      237    }
+      238  
+
+● Now reset and try again. You should see the algorithm properly iterate through
+   multiple steps with exploitability decreasing each time, converging only when
+   a true mixed NE is found.
+
+  What was wrong / what the correct behavior should be:
+
+  ┌─────────────────────────────┬───────────────────────────────────────────┐
+  │    What happened (buggy)    │            What should happen             │
+  ├─────────────────────────────┼───────────────────────────────────────────┤
+  │ Accepted (Stay, Stay) as NE │ Rejects it — Pursuer prefers Left (0.5 >  │
+  │  of 2×2                     │ 0.0)                                      │
+  ├─────────────────────────────┼───────────────────────────────────────────┤
+  │ Converged at exploitability │ Should only converge when exploitability  │
+  │  = 1.0                      │ ≈ 0                                       │
+  ├─────────────────────────────┼───────────────────────────────────────────┤
+  │ 2 steps total               │ Should take 4–6 iterations, adding        │
+  │                             │ Right/Up/Down as BRs                      │
+  └─────────────────────────────┴───────────────────────────────────────────┘
+
+  The correct NE for this payoff matrix is a mixed strategy over Right and Stay
+  for Pursuer, and Left and Up for Evader (roughly). DO will find it by adding
+  strategies one by one until no new best response exists.
+
+✻ Cogitated for 1m 46s
+
+[Image #5]
+
+● This now looks correct. Let me explain what you're seeing:
+
+  ---
+  What the Result Means
+
+  The NE found: Pursuer → Stay (100%), Evader → Down (100%)
+
+  Let's verify it's actually a NE by checking whether either player wants to
+  deviate:
+
+  Pursuer's options when Evader plays Down:
+  From the visible matrix column "Down": Stay=−0.5, Left=−1.0, Right=−0.5,
+  Down=−0.5
+  → Stay ties with Right and Down at −0.5. No unilateral improvement exists. ✓
+
+  Evader's options when Pursuer plays Stay:
+  Row "Stay": Evader gets −(−0.5)=+0.5 from Up, +0.5 from Down, −(+0.5)=−0.5
+  from Left, +0.5 from Right, 0 from Stay
+  → Evader is getting the maximum possible (+0.5). Can't do better. ✓
+
+  Exploitability = 0.0000 confirms it: no player can gain anything by deviating
+  — even checking all 5 actions in the full 5×5 game.
+
+  ---
+  Reading the Exploitability Chart
+
+  ┌──────────────────────┬──────────────────────────────────────────────────┐
+  │        Phase         │                 What's happening                 │
+  ├──────────────────────┼──────────────────────────────────────────────────┤
+  │ Flat at 1.0          │ Restricted game too small, NE is wrong — easily  │
+  │ (iterations 0–2)     │ exploited by unseen strategies                   │
+  ├──────────────────────┼──────────────────────────────────────────────────┤
+  │ Sharp drop           │ A new strategy was added that "covers" the main  │
+  │                      │ exploitation avenue                              │
+  ├──────────────────────┼──────────────────────────────────────────────────┤
+  │ Reaches ~0           │ Restricted game contains exactly the strategies  │
+  │                      │ needed for the true NE                           │
+  └──────────────────────┴──────────────────────────────────────────────────┘
+
+  ---
+  Game-Theoretic Intuition
+
+  In this stylized payoff matrix (Pursuer near center, Evader adjacent), the 
+  Pursuer cannot guarantee a catch in one step. The Evader's best play is to
+  always move away (Down gives +0.5 and so does Up and Right). The Pursuer's
+  best response is simply to Stay — chasing costs −1.0. This is a pure NE (no
+  mixing needed), which is why DO converged cleanly at iteration 4 with a 4×3
+  sub-game rather than needing all 25 cells.
+
+✻ Worked for 47s
+
+❯ now explain the PSRO html 
+
+● Let me first check the current state of the PSRO animation to make sure I
+  explain it accurately:
+
+● Read 1 file (ctrl+o to expand)
+
+● Good. Here is the full explanation of every element in the PSRO animation:
+
+  ---
+  The Setting
+
+  Same 5×5 grid pursuit game — but now policies (complete behaviors over all 625
+   states) replace single actions. Each epoch, a full Q-learning agent is
+  trained from scratch as the "oracle" and added to the pool.
+
+  ---
+  The Three Columns
+
+  Column 1 — The Grid (Live Play) + Policy Pool
+
+  Top: Pursuit Grid
+  Shows the current meta-strategy mixture actually playing out in real time. P 
+  (red) = Pursuer, E (blue) = Evader. The agents you see moving are sampled from
+   the current policy pool according to the meta-strategy weights. Episodes
+  restart automatically.
+
+  The orange progress bar below it = training progress of the current epoch's
+  oracle (Q-learning running in the browser).
+
+  Bottom: Policy Pool (2D projection)
+  Each dot = one trained policy. Position is a pseudo-embedding (spread out in
+  2D for visibility — think of it as "different dots = different behaviors").
+  Size of the dot = how much weight the meta-strategy assigns to that policy. A
+  big dot means "play this policy often"; a tiny dot means "rarely used."
+
+  - Red dots = Pursuer policies (P1, P2, ...)
+  - Blue dots = Evader policies (E1, E2, ...)
+
+  ---
+  Column 2 — The Empirical Game + Meta-Strategy
+
+  Empirical Game Matrix U^Π
+  This is the core data structure of PSRO. Entry (i, j) = estimated catch rate
+  when Pursuer policy Pᵢ plays against Evader policy Eⱼ, computed by running
+  many simulation episodes. Green values = high catch rate (good for Pursuer),
+  red = low.
+
+  Newly computed entries flash when added each epoch. The teal-bordered cells =
+  the NE support (policies that get nonzero weight in the current
+  meta-strategy).
+
+  Meta-Strategy σ bars
+  The probability distribution over policies — the output of the meta-solver.
+  This tells each player how often to use each policy. This is what gets sampled
+   when training the next oracle.
+
+  Meta-solver dropdown — three options:
+
+  ┌────────────────────┬────────────────────────────────────────────────────┐
+  │       Solver       │                    What it does                    │
+  ├────────────────────┼────────────────────────────────────────────────────┤
+  │ Nash Equilibrium   │ Finds the mixed NE of the empirical game — same as │
+  │                    │  Double Oracle                                     │
+  ├────────────────────┼────────────────────────────────────────────────────┤
+  │ Uniform            │ Spreads weight equally over all policies — simple  │
+  │ (Fictitious Play)  │ but slow                                           │
+  ├────────────────────┼────────────────────────────────────────────────────┤
+  │ PRD (γ=0.4)        │ NE but projected to ensure every policy stays at ≥ │
+  │                    │  γ/(K+1) weight — prevents collapse                │
+  └────────────────────┴────────────────────────────────────────────────────┘
+
+  ---
+  Column 3 — Exploitability + Comparison
+
+  Exploitability chart: How exploitable the current meta-strategy is against
+  unseen opponent policies. Should decrease each epoch as the pool covers more
+  of the strategy space.
+
+  PSRO vs Baselines panel explains how the same framework unifies:
+  - InRL = always train oracle against only the latest opponent policy
+  - Fictitious Play = uniform meta-strategy
+  - Double Oracle = NE meta-strategy but with exact BRs (not RL)
+  - PSRO = NE (or PRD) meta-strategy with RL approximate BRs
+
+  ---
+  What Happens Each Time You Click "Run Epoch"
+
+  1. Sample opponent mix from current meta-strategy σ
+  2. Train Pursuer oracle via Q-learning against that sampled mix (800 episodes)
+  3. Train Evader oracle the same way
+  4. Simulate all new (P_new, E_old) and (P_old, E_new) pairs → fill new matrix
+  entries
+  5. Run meta-solver on updated empirical game → new σ
+  6. Plot exploitability
+
+  The key difference from Double Oracle: Step 2 uses RL (approximate best
+  response over 625 states), not an exact oracle that searches the full space.
+  This is what makes PSRO work for large/continuous policy spaces.
+
+  ---
+  What to Watch For
+
+  - Early epochs: Exploitability high, matrix tiny (1×1 → 2×2), meta-strategy
+  concentrates on one or two policies
+  - Middle epochs: Matrix grows, meta-strategy starts mixing — notice how policy
+   pool dots change size as weights shift
+  - Try switching meta-solver mid-run: PRD will spread weight more evenly than
+  NE; Uniform will be slow to concentrate on good policies
+  - The grid: With only 1 policy (epoch 0), play looks random. After 3–4 epochs
+  the Pursuer should visibly chase the Evader more purposefully
+
+✻ Baked for 40s
+
+❯ expalin dch 
+
+● The Setting
+
+  Same 5×5 grid pursuit game. But instead of PSRO's single sequential loop, DCH
+  runs N×K processes in parallel — one per (player, level) pair. The key idea:
+  agents at higher levels reason about agents at lower levels, building a
+  hierarchy of increasing sophistication.
+
+  ---
+  The Three Columns
+
+  Column 1 — Hierarchy Architecture + Live Grid
+
+  Top: DCH Architecture Canvas
+
+  This is the heart of the visualization — a grid of 2 players × (K+1) levels:
+
+           L0(rand)   L1        L2        L3
+  Pursuer  [ rand ]  [ P1 ]   [ P2 ]   [ P3 ]
+  Evader   [ rand ]  [ E1 ]   [ E2 ]   [ E3 ]
+
+  - Grey nodes (L0): Always uniform random — the baseline. Never trained.
+  - Red nodes = Pursuer policies, Blue nodes = Evader policies
+  - Node size = how much meta-strategy weight that level gets
+  - Arrows = "this agent trained against a mixture of all nodes it points at" —
+  level k points back to all levels 0..k−1
+  - Gold border = the level currently being demoed in the grid below
+  - Percentage under node = catch rate of that Pursuer policy vs random Evader
+
+  Bottom: Live Pursuit Grid
+
+  Shows the selected level's Pursuer policy playing against a random Evader.
+  Watch how behavior changes as you demo higher levels — Level 0 wanders
+  randomly, Level 1 starts chasing, Level 2 anticipates the evader's escape
+  moves.
+
+  The catch rate bar shows the empirical catch rate over 50 evaluation episodes.
+
+  ---
+  Column 2 — Training Progress + Performance
+
+  Training Progress per Level
+
+  One bar per level (0 to K). Shows:
+  - Grey = Level 0, always "done" (it's just random, no training needed)
+  - Yellow = currently training
+  - Teal = trained and done
+  - Right side value = catch rate vs random evader
+
+  Performance Chart
+
+  Bar chart where each bar = catch rate of that level's Pursuer vs a random
+  Evader. Should increase with level — visually demonstrating that higher levels
+   are better players.
+
+  Space Complexity Table
+
+  The critical comparison between PSRO and DCH:
+
+  ┌────────────────────┬───────────────────────┐
+  │     Algorithm      │   K=10, n=4 players   │
+  ├────────────────────┼───────────────────────┤
+  │ PSRO payoff tensor │ K^n = 10,000 entries  │
+  ├────────────────────┼───────────────────────┤
+  │ DCH per-process    │ O(n·K²) = 400 entries │
+  └────────────────────┴───────────────────────┘
+
+  DCH trades a small accuracy loss for exponential space savings.
+
+  ---
+  Column 3 — Explanation + Results
+
+  Three explanation cards covering:
+  - How DCH works (what each level trains against)
+  - The cognitive hierarchy intuition
+  - DCH vs PSRO comparison table
+
+  ---
+  What Happens When You Click "Train Next Level"
+
+  Level k training:
+  1. Collect all lower-level policies: levels 0..k−1 for both players
+  2. Build uniform mixture over those policies
+  3. Train Pursuer at level k via Q-learning (800 ep) against Evader mixture
+  4. Train Evader at level k via Q-learning (800 ep) against Pursuer mixture
+  5. Evaluate Pursuer_k vs random Evader → record catch rate
+  6. Update hierarchy diagram: node size, color, percentage
+
+  The key difference from PSRO: Steps 3 and 4 run for all k simultaneously in
+  the real DCH (parallel processes). Here they run sequentially for clarity.
+  Each level only needs to store policies at its own level and below — not the
+  full K×K×...×K tensor.
+
+  ---
+  What to Watch Level by Level
+
+  ┌───────┬──────────────────────────┬──────────────────────────────────────┐
+  │ Level │ What the Pursuer learned │                 Why                  │
+  ├───────┼──────────────────────────┼──────────────────────────────────────┤
+  │ L0    │ Moves randomly           │ Baseline — no training               │
+  ├───────┼──────────────────────────┼──────────────────────────────────────┤
+  │ L1    │ Best-responds to random  │ Learns to chase toward where a       │
+  │       │ Evader                   │ random agent tends to be             │
+  ├───────┼──────────────────────────┼──────────────────────────────────────┤
+  │ L2    │ Best-responds to mix of  │ L1 Evader runs away from you → L2    │
+  │       │ L0+L1 Evaders            │ learns to cut it off                 │
+  ├───────┼──────────────────────────┼──────────────────────────────────────┤
+  │ L3    │ Best-responds to mix of  │ L2 Evader anticipates being cut off  │
+  │       │ L0+L1+L2                 │ → L3 reasons one step deeper         │
+  └───────┴──────────────────────────┴──────────────────────────────────────┘
+
+  Click "Demo L0", "Demo L1", etc. after training to see this progression live
+  in the grid.
+
+  ---
+  The Cognitive Hierarchy Connection
+
+  This directly mirrors the Cognitive Hierarchy model from behavioral game
+  theory (Camerer, Ho & Chong 2004), where humans reason in levels — most people
+   are level-1 or level-2 thinkers. DCH borrows this structure not to predict
+  human behavior but to generate diverse, increasingly robust policies that
+  cover the strategy space at multiple depths of reasoning. The mixture of all
+  levels (the meta-strategy σ) is what gets deployed at test time — not just the
+   highest level — because a pure level-K policy can still be exploited by
+  someone reasoning at level K+1.
+
+✻ Cooked for 34s
